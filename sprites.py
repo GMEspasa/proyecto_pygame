@@ -4,162 +4,144 @@ import pygame as pg
 
 from assets import load_image, load_sound
 
-VOLUMEN = 1
+VOLUME = 1
 
-FPS60 = [-9,-8,-7,-6]
-FPS30 = [-15,-14,-13,-11]
-FPS120 = [4,-3,-2,-1]
+# Velocitats horitzontals possibles dels enemics (només provades a 60 FPS).
+ENEMY_SPEEDS = [-9, -8, -7, -6]
+
 
 class Enemy(pg.sprite.Sprite):
     vx = 0
     vy = 0
 
-    def __init__(self, centerx=0, centery=0):
+    def __init__(self):
         super().__init__()
 
-        self.w= random.randint(40, 80)
-        self.h= random.randint(40, 80)
-        self.image = pg.Surface((self.w, self.h), pg.SRCALPHA, 32)
-        self.image2 = pg.Surface((self.w, self.h), pg.SRCALPHA, 32)
-        self.image3 = pg.Surface((self.w, self.h), pg.SRCALPHA, 32)    
-        self.rect = self.image.get_rect()
-        
-        self.image = load_image("images/rock.png")
-        self.image2 = load_image("images/rock2.png")
-        self.image3 = load_image("images/ovni.png")
-        self.image = pg.transform.scale(self.image,(self.w, self.h))
-        self.image2 = pg.transform.scale(self.image2,(self.w, self.h))
-        self.image3 = pg.transform.scale(self.image3,(self.w, self.h))
-        self.image.blit(self.image, (0,0))
+        self.w = random.randint(40, 80)
+        self.h = random.randint(40, 80)
+        self.rect = pg.Rect(0, 0, self.w, self.h)
+
+        rock = pg.transform.scale(load_image("images/rock.png"), (self.w, self.h))
+        # Dibuixar-la sobre ella mateixa canvia l'alfa de les vores: es manté.
+        rock.blit(rock, (0, 0))
+        rock2 = pg.transform.scale(load_image("images/rock2.png"), (self.w, self.h))
+        ufo = pg.transform.scale(load_image("images/ovni.png"), (self.w, self.h))
+        self.image = random.choice([rock, rock2, ufo])
         self.reset()
-       
+
     def reset(self):
-        self.image = random.choice([self.image, self.image2, self.image3])
-        self.vx = random.choice(FPS60)
-        self.vy = 0 
+        self.vx = random.choice(ENEMY_SPEEDS)
+        self.vy = 0
         self.rect.centerx = 1300
         self.rect.centery = random.randint(50, 700)
 
-    def update(self, limSupX, limSupY):              
+    def update(self, limit_x, limit_y):
         self.rect.centerx += self.vx
         self.rect.centery += self.vy
-        
+
         if self.rect.centerx <= -50:
             self.kill()
+
 
 class SpaceShip(pg.sprite.Sprite):
     vx = 0
     vy = 0
-    num_sprites = 9
-    
+
     def __init__(self, x, y):
         super().__init__()
-        self.w= 50
-        self.h= 50
+        self.w = 50
+        self.h = 50
         self.angle = 0
 
         self.image = pg.Surface((self.w, self.h), pg.SRCALPHA, 32)
         self.rect = self.image.get_rect()
-        self.image_ship = load_image("images/nave.png")
-        self.image_ship = pg.transform.scale(self.image_ship,(self.w, self.h))
+        self.image_ship = pg.transform.scale(load_image("images/nave.png"), (self.w, self.h))
         self.image.blit(self.image_ship, (0, 0))
         self.rect.x = x
         self.rect.y = y
 
-        self.image_act = 0
-        self.num_sprites = 9
+        self.num_frames = 9
+        self.frame = 0
         self.animation_time = 200
         self.current_time = 0
-        self.contador_sonido = 0
-        self.colision = 0
+        self.sound_played = False
+        self.collided = 0
 
-        self.images_explosion = [load_image("sprites/e_{}.png".format(i))
-                                 for i in range(self.num_sprites)]
-        self.explosion_sound = load_sound("sounds/space_explosion.wav")  
+        self.explosion_frames = [load_image("sprites/e_{}.png".format(i))
+                                 for i in range(self.num_frames)]
+        self.explosion_sound = load_sound("sounds/space_explosion.wav")
         self.win_sound = load_sound("sounds/pax6.wav")
-        
-    def update(self, limSupX, limSupY):
+
+    def update(self, limit_x, limit_y):
         self.rect.centerx += self.vx
         self.rect.centery += self.vy
 
-        if self.rect.centery < self.rect.h //2:
+        if self.rect.centery < self.rect.h // 2:
             self.rect.centery = self.rect.h // 2
 
-        if self.rect.centery > limSupY - self.rect.h // 2:
-            self.rect.centery = limSupY - self.rect.h // 2
+        if self.rect.centery > limit_y - self.rect.h // 2:
+            self.rect.centery = limit_y - self.rect.h // 2
 
     def landing(self):
+        """Centra la nau, la gira mitja volta i l'acosta al planeta."""
         if self.rect.centery < 350:
             self.rect.centery += 4
         if self.rect.centery > 350:
             self.rect.centery -= 4
-        
-        self.angle +=1
+
+        self.angle += 1
         if self.angle <= 180:
             self.rotate()
-        else:    
+        else:
             self.rect.centerx += 4
             if self.rect.centerx >= 930:
                 self.rect.centerx = 930
-                if self.contador_sonido == 0:
-                    self.contador_sonido = 1
+                if not self.sound_played:
+                    self.sound_played = True
                     self.win_sound.play()
-                    self.win_sound.set_volume(VOLUMEN)
-                
+                    self.win_sound.set_volume(VOLUME)
+
     def rotate(self):
-        #self.image = pg.transform.rotate(self.image, 180)
         self.image = pg.transform.rotate(self.image_ship, self.angle)
         self.rect = self.image.get_rect(center=self.rect.center)
-        
-    def checkCollision(self, group, dt):
-        lista = pg.sprite.spritecollide(self, group, False)
-        
-        if len(lista) > 0:
-            self.colision += 1
 
-        if self.colision > 0:
+    def check_collision(self, group, dt):
+        """Retorna els enemics que toquen la nau i anima l'explosió des de la primera col·lisió."""
+        hits = pg.sprite.spritecollide(self, group, False)
+
+        if len(hits) > 0:
+            self.collided += 1
+
+        if self.collided > 0:
             self.current_time += dt
-            
-            if self.contador_sonido == 0:
-                self.contador_sonido = 1
+
+            if not self.sound_played:
+                self.sound_played = True
                 self.explosion_sound.play()
-                self.explosion_sound.set_volume(VOLUMEN)
+                self.explosion_sound.set_volume(VOLUME)
 
-            if self.current_time >= self.animation_time and self.image_act <= 7:
+            if self.current_time >= self.animation_time and self.frame <= 7:
                 self.current_time = 0
-                self.image_act += 1
+                self.frame += 1
 
-            self.image = self.images_explosion[self.image_act]
-                
-            if self.image_act >= len(self.images_explosion):
-                self.image_act = 0
+            self.image = self.explosion_frames[self.frame]
 
-        return lista
+        return hits
+
 
 class Planet(pg.sprite.Sprite):
     vx = 0
     vy = 0
+    IMAGES = {1: "images/mercury.png", 2: "images/venus.png", 3: "images/earth.png"}
 
-    def __init__(self, x):
+    def __init__(self, level):
         super().__init__()
-        self.x = x
-        self.w= 500
-        self.h= 500
-        self.image = pg.Surface((self.w, self.h), pg.SRCALPHA, 32)
-        self.rect = self.image.get_rect()
-        self.image = pg.transform.scale(self.image,(self.w, self.h))
-        self.image.blit(self.image, (0,0))
+        self.level = level
+        self.rect = pg.Rect(0, 0, 500, 500)
+        self.image = load_image(self.IMAGES[level])
         self.reset()
 
-    def LoadImages(self):
-        if self.x == 1:
-            self.image = self.image_planet1
-        if self.x == 2:
-            self.image = self.image_planet2
-        if self.x == 3:
-            self.image = self.image_planet3
-
-    def update(self, limSupX, limSupY):
+    def update(self, limit_x, limit_y):
         self.rect.centerx += self.vx
         self.rect.centery += self.vy
 
@@ -172,88 +154,79 @@ class Planet(pg.sprite.Sprite):
         self.rect.centerx = 1600
         self.rect.centery = 350
 
-        if self.x == 1:
-            self.image = load_image("images/mercury.png")
-        if self.x == 2:
-            self.image = load_image("images/venus.png")
-        if self.x == 3:
-            self.image = load_image("images/earth.png")
 
 class Astronaut(pg.sprite.Sprite):
     vx = 0
     vy = 0
-    
+
     def __init__(self, x, y):
         super().__init__()
-        self.w= 40
-        self.h= 80
+        self.w = 40
+        self.h = 80
 
         self.image = pg.Surface((self.w, self.h), pg.SRCALPHA, 32)
         self.rect = self.image.get_rect()
-        self.image_astronaut = load_image("images/astronaut.png")
-        self.image_astronaut = pg.transform.scale(self.image_astronaut,(self.w, self.h))
+        self.image_astronaut = pg.transform.scale(load_image("images/astronaut.png"), (self.w, self.h))
         self.image.blit(self.image_astronaut, (0, 0))
         self.rect.x = x
         self.rect.y = y
-     
+
         self.ping = load_sound("sounds/ping.wav")
 
-    def update(self, limSupX, limSupY):
+    def update(self, limit_x, limit_y):
         self.rect.top += self.vy
         self.rect.bottom += self.vy
         self.rect.left += self.vx
         self.rect.right += self.vx
-        
+
         if self.rect.centery < self.rect.h // 2:
             self.rect.centery = self.rect.h // 2
         elif self.rect.centerx < self.rect.w // 2:
             self.rect.centerx = self.rect.w // 2
 
-        if self.rect.centery > limSupY - self.rect.h // 2:
-            self.rect.centery = limSupY - self.rect.h // 2
-        elif self.rect.centerx > limSupX - self.rect.w // 2:
-            self.rect.centerx = limSupX - self.rect.w // 2
-                
+        if self.rect.centery > limit_y - self.rect.h // 2:
+            self.rect.centery = limit_y - self.rect.h // 2
+        elif self.rect.centerx > limit_x - self.rect.w // 2:
+            self.rect.centerx = limit_x - self.rect.w // 2
+
     def rotate(self, angle):
-        self.angle = angle
-        self.image = pg.transform.rotate(self.image_astronaut, self.angle)
+        self.image = pg.transform.rotate(self.image_astronaut, angle)
         self.rect = self.image.get_rect(center=self.rect.center)
 
-    def checkCollision(self, group):
-        lista = pg.sprite.spritecollide(self, group, True)
-        if len(lista) > 0:
+    def check_collision(self, group):
+        """Retorna (i elimina del grup) els extraterrestres que toca."""
+        hits = pg.sprite.spritecollide(self, group, True)
+        if len(hits) > 0:
             self.ping.play()
 
-        return lista
+        return hits
+
 
 class EnemyBonus(pg.sprite.Sprite):
     vx = 0
     vy = 0
 
-    def __init__(self, centerx=0, centery=0):
+    def __init__(self):
         super().__init__()
 
-        self.w= 50
-        self.h= 50
-        self.image = pg.Surface((self.w, self.h), pg.SRCALPHA, 32)    
-        self.rect = self.image.get_rect()
-        
-        self.image = load_image("images/alien.png")
-        self.image = pg.transform.scale(self.image,(self.w, self.h))
-        self.image.blit(self.image, (0,0))
+        self.w = 50
+        self.h = 50
+        self.rect = pg.Rect(0, 0, self.w, self.h)
+
+        self.image = pg.transform.scale(load_image("images/alien.png"), (self.w, self.h))
+        # Dibuixar-la sobre ella mateixa canvia l'alfa de les vores: es manté.
+        self.image.blit(self.image, (0, 0))
         self.reset()
-    
+
     def reset(self):
         self.vx = 0
-        self.vy = random.randint(4,6)
+        self.vy = random.randint(4, 6)
         self.rect.centerx = random.randint(50, 1200)
         self.rect.centery = 0
 
-    def update(self, limSupX, limSupY):              
+    def update(self, limit_x, limit_y):
         self.rect.centerx += self.vx
         self.rect.centery += self.vy
-        
+
         if self.rect.centery >= 750:
             self.kill()
-    
-    
