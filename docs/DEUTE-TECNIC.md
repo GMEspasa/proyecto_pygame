@@ -70,3 +70,9 @@ Joc d'esquivar asteroides en pygame (1280x720, 3 nivells, 4 dificultats, bonus d
 Veredicte: no hi ha errors que facin perdre dades. Primer de tot el pas 1 (pygame 2 i rutes), que és el que impedeix que arrenqui en una màquina nova.
 
 No comprovat: el balanç dels nivells i la jugabilitat (no s'ha jugat); l'execució amb pygame 1.9.6 (no s'instal·la en aquest entorn).
+
+## Estat després del pas 2
+
+Fet al pas 2 (PR 4 i següent): 7 (estat inicialitzat a `GameState`), 9 (recursos amb memòria cau), 10, 11, 15 (codi mort, excepte `self.image.blit(self.image, ...)`, que no és mort: canvia l'alfa de les vores) i 16 (`import *`). Tot el codi és en anglès.
+Queden: 1 i 2 ja fets al pas 1; 3, 4, 5, 6 i 13 al pas 3; 8 al pas 4; 12 només a mitges (la música de Start i Difficulty comença un cop en entrar; la de Game over es repeteix com abans); 14 i 17 es deixen com són (canviarien el joc).
+Nota sobre el punt 4: amb menys de 3 puntuacions ja es dibuixaven les files existents; ara s'itera sobre les files reals.

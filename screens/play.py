@@ -170,7 +170,7 @@ class PlayScreen:
             self.enemies.add(Enemy())
             self.all_sprites.add(self.enemies)
 
-        for _ in self.ship.checkCollision(self.enemies, FPS):
+        for _ in self.ship.check_collision(self.enemies, FPS):
             state.collision_count += 1
             self.spawn_left = 0
             self.score_time = 0
@@ -206,7 +206,7 @@ class PlayScreen:
             self.bonus_enemies.add(EnemyBonus())
             self.all_sprites.add(self.bonus_enemies)
             # Només es comprova en els fotogrames en què apareix un enemic (com a l'original).
-            for _ in self.astronaut.checkCollision(self.bonus_enemies):
+            for _ in self.astronaut.check_collision(self.bonus_enemies):
                 state.bonus_score += 10
 
     def update_scores(self):

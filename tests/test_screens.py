@@ -67,19 +67,19 @@ class ScreensTestCase(unittest.TestCase):
 
 
 class ScoresTest(ScreensTestCase):
-    def test_top_ordenat_i_limitat_a_tres(self):
+    def test_top_is_sorted_and_limited_to_three(self):
         for name, total in [("A", 10), ("B", 50), ("C", 30), ("D", 40)]:
             scores.save_score(name, total, 0, 0, 0)
         self.assertEqual(scores.top_scores(), [("B", 50), ("D", 40), ("C", 30)])
 
-    def test_esborrar(self):
+    def test_clear(self):
         scores.save_score("A", 10, 0, 0, 0)
         scores.clear_scores()
         self.assertEqual(scores.top_scores(), [])
 
 
 class MenuScreensTest(ScreensTestCase):
-    def test_cada_pantalla_dibuixa_fotogrames(self):
+    def test_every_screen_draws_frames(self):
         scores.save_score("AAA", 100, 1, 2, 3)
         for status in ["Start", "Difficulty", "Info", "Credits", "Hall of fame",
                        "Game over", "End", "Score"]:
@@ -88,7 +88,7 @@ class MenuScreensTest(ScreensTestCase):
                 with self.assertRaises(_Enough):
                     self.game.screens[status].run()
 
-    def test_inici_i_dificultat(self):
+    def test_start_then_difficulty(self):
         self.press(pg.K_SPACE)
         self.game.screens["Start"].run()
         self.assertEqual(self.game.status, "Difficulty")
@@ -97,12 +97,12 @@ class MenuScreensTest(ScreensTestCase):
         self.assertEqual(self.game.status, "Game")
         self.assertEqual(self.game.state.difficulty, "Xtrem")
 
-    def test_escape_torna_a_l_inici(self):
+    def test_escape_returns_to_start(self):
         self.press(pg.K_ESCAPE)
         self.game.screens["Difficulty"].run()
         self.assertEqual(self.game.status, "Start")
 
-    def test_nom_i_puntuacio_es_desen(self):
+    def test_name_and_score_are_saved(self):
         state = self.game.state
         state.all_score = 1234
         state.level_scores = [1, 2, 3]
@@ -115,7 +115,7 @@ class MenuScreensTest(ScreensTestCase):
         self.game.screens["Score"].run()
         self.assertEqual(scores.top_scores(), [("ABC", 1234)])
 
-    def test_hall_of_fame_esborra_amb_supr(self):
+    def test_hall_of_fame_clears_with_delete(self):
         scores.save_score("A", 10, 0, 0, 0)
         self.press(pg.K_DELETE)
         self.game.screens["Hall of fame"].run()
@@ -123,7 +123,7 @@ class MenuScreensTest(ScreensTestCase):
 
 
 class PlayTest(ScreensTestCase):
-    def test_puntuacio_de_victoria_per_dificultat(self):
+    def test_win_score_depends_on_difficulty(self):
         # 2000 punts per nivell a 60 FPS, multiplicats per la dificultat.
         self.game.state.difficulty = "Normal"
         self.stop_after(2)
@@ -131,7 +131,7 @@ class PlayTest(ScreensTestCase):
             self.game.screens["Game"].run()
         self.assertEqual(self.game.state.win_score, 2800)
 
-    def test_acabar_nivell_passa_al_seguent(self):
+    def test_finishing_a_level_moves_to_the_next(self):
         play_module.WIN_SCORE_PER_LEVEL = {60: 1}  # es guanya al primer fotograma
         self.addCleanup(setattr, play_module, "WIN_SCORE_PER_LEVEL", {30: 1000, 60: 2000, 120: 4000})
         pg.key.get_pressed = lambda: _Keys(pg.K_SPACE)
@@ -139,7 +139,7 @@ class PlayTest(ScreensTestCase):
         self.assertEqual(self.game.state.level, 2)
         self.assertEqual(self.game.status, "Game")
 
-    def test_acabar_tres_nivells_porta_a_l_entrada_de_nom(self):
+    def test_finishing_three_levels_leads_to_name_input(self):
         play_module.WIN_SCORE_PER_LEVEL = {60: 1}
         self.addCleanup(setattr, play_module, "WIN_SCORE_PER_LEVEL", {30: 1000, 60: 2000, 120: 4000})
         pg.key.get_pressed = lambda: _Keys(pg.K_SPACE)
@@ -147,12 +147,12 @@ class PlayTest(ScreensTestCase):
             self.game.screens["Game"].run()
         self.assertEqual(self.game.status, "End")
 
-    def test_escape_abandona_la_partida(self):
+    def test_escape_abandons_the_game(self):
         pg.key.get_pressed = lambda: _Keys(pg.K_ESCAPE)
         self.game.screens["Game"].run()
         self.assertEqual(self.game.status, "Game over")
 
-    def test_despres_d_acabar_es_torna_al_nivell_1(self):
+    def test_after_finishing_it_restarts_at_level_1(self):
         self.game.state.level = 4
         self.game.state.lives = 1
         self.stop_after(2)

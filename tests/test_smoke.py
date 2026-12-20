@@ -47,13 +47,13 @@ class SmokeTest(unittest.TestCase):
         import main
         return main.Game()
 
-    def test_pantalla_inicial(self):
+    def test_start_screen(self):
         game = self._game()
         with self.assertRaises(_Enough):
             game.screens["Start"].run()
         self.assertEqual(self.frames, 30)
 
-    def test_partida_nivell_1(self):
+    def test_level_1_play(self):
         game = self._game()
         game.state.difficulty = "Easy"
         with self.assertRaises(_Enough):
@@ -62,7 +62,7 @@ class SmokeTest(unittest.TestCase):
 
 
 class PathsTest(unittest.TestCase):
-    def test_arrenca_des_d_un_altre_directori(self):
+    def test_runs_from_another_directory(self):
         # Executa el joc en un procés net des de /tmp (fora de l'arrel del repo).
         code = (
             "import sys; sys.path.insert(0, %r); import pygame as pg; pg.init(); "
@@ -75,7 +75,7 @@ class PathsTest(unittest.TestCase):
                                  capture_output=True, text=True)
         self.assertEqual(res.returncode, 0, res.stderr)
 
-    def test_crea_la_base_de_dades_si_falta(self):
+    def test_creates_the_database_if_missing(self):
         import paths
         with tempfile.TemporaryDirectory() as tmp:
             old = paths.DB_PATH
