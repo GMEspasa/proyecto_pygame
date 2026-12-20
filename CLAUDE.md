@@ -10,7 +10,9 @@ Joc d'esquivar asteroides amb pygame, projecte del Bootcamp 0 de Keepcoding (202
 
 ## Estructura
 
-- `main.py`: classe `Game`, una pantalla per mètode (`start_game`, `game_difficulty`, `loop_game`, `inpt`, `score_list`, `hall_of_fame`…). `main_loop` tria el mètode segons `self.status`.
+- `main.py`: classe `Game` (finestra, fonts, textos compartits) i `main_loop`, que executa la pantalla de `self.screens[self.status]`.
+- `screens/`: una classe per pantalla. `base.py` (`Screen`, bucle comú), `menus.py` (inici, dificultat, instruccions, crèdits), `end.py` (game over, nom, puntuació, Hall of Fame), `play.py` (`PlayScreen`, un nivell per `run`).
+- `state.py`: `GameState`, estat de la partida compartit entre pantalles. `config.py`: constants i taules de nivells. `scores.py`: SQLite. `assets.py`: càrrega de recursos amb memòria cau.
 - `paths.py`: rutes de recursos i obertura de la base de dades (la crea si falta).
 - `sprites.py`: `SpaceShip`, `Enemy`, `Planet`, `Astronaut`, `EnemyBonus`.
 - `resources/`: imatges, sons, tipografia. `data/score.db`: SQLite versionat, taula `score`.
@@ -29,3 +31,5 @@ Joc d'esquivar asteroides amb pygame, projecte del Bootcamp 0 de Keepcoding (202
 Afegeix aquí una línia cada cop que t'equivoquis.
 
 - No escriguis rutes `./resources/...` ni `./data/...`: fes servir `resource_path()` i `open_score_db()` de `paths.py`. Les proves han de córrer també des d'un altre directori.
+- Un refactor "sense canvi de comportament" es comprova comparant fotogrames amb la versió anterior (mateixa llavor de `random`, entrada simulada, hash de la pantalla a cada `flip`), no només amb les proves. Així es veuen coses com que `self.image.blit(self.image, ...)` no és codi mort: canvia l'alfa de les vores.
+- La memòria cau d'`assets.py` s'ha de buidar (`assets.clear_cache()`) si es fa `pg.quit()` i `pg.init()` a les proves; si no, `Font` i `Sound` antics fan caure Python (segfault).

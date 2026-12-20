@@ -16,6 +16,8 @@ import pygame as pg
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
+import assets
+
 
 class _Enough(Exception):
     """Es llança quan ja s'han dibuixat prou fotogrames."""
@@ -39,6 +41,7 @@ class SmokeTest(unittest.TestCase):
     def tearDown(self):
         pg.display.flip = self._flip
         pg.quit()
+        assets.clear_cache()
 
     def _game(self):
         import main
@@ -47,14 +50,14 @@ class SmokeTest(unittest.TestCase):
     def test_pantalla_inicial(self):
         game = self._game()
         with self.assertRaises(_Enough):
-            game.start_game()
+            game.screens["Start"].run()
         self.assertEqual(self.frames, 30)
 
     def test_partida_nivell_1(self):
         game = self._game()
-        game.difficulty = "Easy"
+        game.state.difficulty = "Easy"
         with self.assertRaises(_Enough):
-            game.loop_game()
+            game.screens["Game"].run()
         self.assertEqual(self.frames, 30)
 
 
@@ -63,8 +66,8 @@ class PathsTest(unittest.TestCase):
         # Executa el joc en un procés net des de /tmp (fora de l'arrel del repo).
         code = (
             "import sys; sys.path.insert(0, %r); import pygame as pg; pg.init(); "
-            "import main; g = main.Game(); g.difficulty = 'Easy'; "
-            "pg.display.flip = lambda: sys.exit(0); g.start_game()" % ROOT
+            "import main; g = main.Game(); "
+            "pg.display.flip = lambda: sys.exit(0); g.screens['Start'].run()" % ROOT
         )
         env = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
         with tempfile.TemporaryDirectory() as tmp:

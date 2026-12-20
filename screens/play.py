@@ -1,0 +1,258 @@
+"""Pantalla de partida: un nivell per execució de `run`."""
+import pygame as pg
+
+from assets import load_image, load_sound
+from config import (COLOR_SCORE, COLOR_SCORE2, DIFFICULTY_MULTIPLIER, FPS, LEVELS,
+                    LIVES_BONUS, SCREEN_SIZE, SPAWN_INTERVAL, VOLUME, WIN_SCORE_PER_LEVEL)
+from sprites import Astronaut, Enemy, EnemyBonus, Planet, SpaceShip
+
+BACKGROUND_WIDTH = 2560
+
+
+class PlayScreen:
+    def __init__(self, game):
+        self.game = game
+        self.lives_image = load_image("images/lives.png")
+        self.restart_text = game.font.render("<R> - Restart level", True, COLOR_SCORE)
+        self.level_names = {n: game.font.render(data["name"], True, COLOR_SCORE)
+                            for n, data in LEVELS.items()}
+        self.level_music = {n: load_sound(data["music"]) for n, data in LEVELS.items()}
+        # Text de la puntuació: es conserva entre fotogrames, com a l'original.
+        self.score_text = game.font.render("0", True, COLOR_SCORE)
+
+    def run(self):
+        game = self.game
+        state = game.state
+        self.score_time = 1
+        state.bonus_score = 0
+        self.bg_x = 0
+
+        pg.mixer.set_num_channels(3)
+        self.clock = pg.time.Clock()
+
+        self.ship = SpaceShip(100, 350)
+        self.astronaut = Astronaut(660, 350)
+        self.planets = pg.sprite.Group()
+        self.enemies = pg.sprite.Group()
+        self.bonus_enemies = pg.sprite.Group()
+        self.all_sprites = pg.sprite.Group(self.ship)
+
+        self.config_level()
+        state.win_score = round(self.win_score_level * state.level * self.multiplier)
+
+        finished = False
+        while not finished:
+            self.handle_input()
+            self.clock.tick_busy_loop(FPS)  # més precís però gasta més CPU
+
+            if self.score_time != state.win_score:
+                if self.update_play():
+                    pg.mixer.stop()
+                    state.collision_count = 0
+                    finished = True
+
+            if self.score_time == state.win_score:
+                self.update_landing()
+                if pg.key.get_pressed()[pg.K_SPACE]:
+                    state.level += 1
+                    pg.mixer.stop()
+                    finished = True
+                if state.level == 3 and state.difficulty == "Xtrem":
+                    self.update_bonus()
+
+            self.all_sprites.update(*SCREEN_SIZE)
+            self.update_scores()
+
+            if pg.key.get_pressed()[pg.K_ESCAPE]:
+                pg.mixer.stop()
+                state.collision_count = 0
+                state.level = 5
+                finished = True
+            self.render()
+
+        if state.level == 4:
+            game.status = "End"
+        elif state.level == 5:
+            game.status = "Game over"
+        else:
+            game.status = "Game"
+
+    def config_level(self):
+        state = self.game.state
+        self.spawn_interval = SPAWN_INTERVAL[FPS]
+        self.win_score_level = WIN_SCORE_PER_LEVEL[FPS]
+        self.multiplier = DIFFICULTY_MULTIPLIER[state.difficulty]
+
+        # Després d'acabar o abandonar una partida, torna a començar des del nivell 1.
+        if state.level >= 4:
+            state.level = 1
+            state.lives = 3
+            state.win_score = 0
+            state.bonus_score = 0
+
+        level = state.level
+        data = LEVELS[level]
+        self.planets.add(Planet(level))
+        self.spawn_left = data["enemies"]
+        self.spawn_time = 0
+        state.level_scores[level - 1] = 0
+        music = self.level_music[level]
+        music.play(-1)
+        music.set_volume(VOLUME)
+        self.spawn_step = data["spawn_speed"] * self.multiplier
+
+    def handle_input(self):
+        # Pendent al pas 3: aquesta funció barreja esdeveniments i teclat.
+        state = self.game.state
+        won = self.score_time == state.win_score
+        for event in pg.event.get():
+            if event.type == pg.QUIT:
+                self.game.quit()
+
+            if not won:
+                if state.collision_count >= 1:
+                    self.ship.vy = 0
+                elif event.type == pg.KEYDOWN:
+                    if event.key == pg.K_w:
+                        self.ship.vy = -1
+                    elif event.key == pg.K_s:
+                        self.ship.vy = 1
+            else:
+                self.ship.vy = 0
+                if event.type == pg.KEYDOWN:
+                    if event.key == pg.K_UP:
+                        self.astronaut.vy = -1
+                    elif event.key == pg.K_DOWN:
+                        self.astronaut.vy = 1
+                    elif event.key == pg.K_LEFT:
+                        self.astronaut.vx = -1
+                    elif event.key == pg.K_RIGHT:
+                        self.astronaut.vx = 1
+                    elif event.key == pg.K_l:
+                        state.angle += 1
+
+        keys = pg.key.get_pressed()
+        if not won:
+            if state.collision_count >= 1:
+                self.ship.vy = 0
+            elif keys[pg.K_w]:
+                self.ship.vy -= 1
+            elif keys[pg.K_s]:
+                self.ship.vy += 1
+            else:
+                self.ship.vy = 0
+        else:
+            self.ship.vy = 0
+            if keys[pg.K_UP]:
+                self.astronaut.vy -= 0.5
+            elif keys[pg.K_DOWN]:
+                self.astronaut.vy += 0.5
+            elif keys[pg.K_LEFT]:
+                self.astronaut.vx -= 0.5
+            elif keys[pg.K_RIGHT]:
+                self.astronaut.vx += 0.5
+            elif keys[pg.K_l]:
+                state.angle += 5
+            else:
+                self.astronaut.vy = 0
+                self.astronaut.vx = 0
+
+    def update_play(self):
+        """Partida en marxa: enemics, col·lisions, puntuació i fons.
+
+        Retorna `True` si el jugador demana reiniciar el nivell.
+        """
+        state = self.game.state
+        self.spawn_time -= self.spawn_step
+        if self.spawn_time <= 0 and self.spawn_left > 0:
+            self.spawn_left -= 1
+            self.spawn_time = self.spawn_interval
+            self.enemies.add(Enemy())
+            self.all_sprites.add(self.enemies)
+
+        for _ in self.ship.checkCollision(self.enemies, FPS):
+            state.collision_count += 1
+            self.spawn_left = 0
+            self.score_time = 0
+
+        if state.collision_count < self.score_time:
+            self.score_time += 1
+            self.bg_x -= 2
+            if self.bg_x <= -BACKGROUND_WIDTH:
+                self.bg_x = 0
+
+        if state.collision_count == 1:
+            state.lives -= 1
+
+        restart = (state.collision_count > 0 and state.lives >= 1
+                   and pg.key.get_pressed()[pg.K_r])
+        self.score_text = self.game.font.render(str(self.score_time), True, COLOR_SCORE)
+        return restart
+
+    def update_landing(self):
+        """Nivell superat: la nau aterra al planeta."""
+        self.all_sprites.add(self.planets)
+        self.ship.landing()
+
+    def update_bonus(self):
+        """Joc bonus de l'astronauta (nivell 3 en dificultat Xtrem)."""
+        state = self.game.state
+        self.all_sprites.add(self.astronaut)
+        self.astronaut.rotate(state.angle)
+        self.spawn_time -= self.spawn_step
+        if self.spawn_time <= 0 and self.spawn_left > 0:
+            self.spawn_left -= 1
+            self.spawn_time = self.spawn_interval
+            self.bonus_enemies.add(EnemyBonus())
+            self.all_sprites.add(self.bonus_enemies)
+            # Només es comprova en els fotogrames en què apareix un enemic (com a l'original).
+            for _ in self.astronaut.checkCollision(self.bonus_enemies):
+                state.bonus_score += 10
+
+    def update_scores(self):
+        state = self.game.state
+        level = state.level
+        if level in LEVELS:
+            score = self.score_time + LEVELS[level]["base_score"]
+            if level == 3:
+                if state.lives in LIVES_BONUS:
+                    state.level_scores[2] = score + LIVES_BONUS[state.lives]
+            else:
+                state.level_scores[level - 1] = score
+        state.all_score = sum(state.level_scores) + state.bonus_score
+
+    def render(self):
+        game = self.game
+        state = game.state
+        screen = game.screen
+        level = state.level
+        won = self.score_time == state.win_score
+
+        if level in LEVELS:
+            background = game.backgrounds[level]
+            screen.blit(background, (self.bg_x, 0))
+            screen.blit(background, (self.bg_x + BACKGROUND_WIDTH, 0))
+
+        self.all_sprites.draw(screen)
+
+        screen.blit(game.score_label, (10, 20))
+        screen.blit(self.score_text, (150, 20))
+        screen.blit(game.escape_text, (900, 20))
+
+        for i in range(state.lives):
+            screen.blit(self.lives_image, (270 + 70 * i, -10))
+
+        if level in LEVELS:
+            # Es veu la puntuació final del nivell (vermell) a partir del fotograma següent.
+            self.score_text = game.font.render(str(state.level_scores[level - 1]), True, COLOR_SCORE2)
+            screen.blit(self.level_names[level], (550, 20))
+
+        if won:
+            screen.blit(game.next_text, (400, 650))
+            if level == 3 and state.difficulty == "Xtrem":
+                bonus = game.font.render(str(state.bonus_score), True, COLOR_SCORE)
+                screen.blit(bonus, (150, 60))
+        if state.collision_count > 0 and state.lives >= 1:
+            screen.blit(self.restart_text, (500, 500))
+
+        pg.display.flip()

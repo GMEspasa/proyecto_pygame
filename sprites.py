@@ -1,7 +1,8 @@
+import random
+
 import pygame as pg
-from paths import resource_path, open_score_db
-from pygame.locals import *
-import sys, random
+
+from assets import load_image, load_sound
 
 VOLUMEN = 1
 
@@ -23,9 +24,9 @@ class Enemy(pg.sprite.Sprite):
         self.image3 = pg.Surface((self.w, self.h), pg.SRCALPHA, 32)    
         self.rect = self.image.get_rect()
         
-        self.image = pg.image.load(resource_path("images/rock.png"))
-        self.image2 = pg.image.load(resource_path("images/rock2.png"))
-        self.image3 = pg.image.load(resource_path("images/ovni.png"))
+        self.image = load_image("images/rock.png")
+        self.image2 = load_image("images/rock2.png")
+        self.image3 = load_image("images/ovni.png")
         self.image = pg.transform.scale(self.image,(self.w, self.h))
         self.image2 = pg.transform.scale(self.image2,(self.w, self.h))
         self.image3 = pg.transform.scale(self.image3,(self.w, self.h))
@@ -59,7 +60,7 @@ class SpaceShip(pg.sprite.Sprite):
 
         self.image = pg.Surface((self.w, self.h), pg.SRCALPHA, 32)
         self.rect = self.image.get_rect()
-        self.image_ship = pg.image.load(resource_path("images/nave.png"))
+        self.image_ship = load_image("images/nave.png")
         self.image_ship = pg.transform.scale(self.image_ship,(self.w, self.h))
         self.image.blit(self.image_ship, (0, 0))
         self.rect.x = x
@@ -72,8 +73,10 @@ class SpaceShip(pg.sprite.Sprite):
         self.contador_sonido = 0
         self.colision = 0
 
-        self.explosion_sound = pg.mixer.Sound(resource_path("sounds/space_explosion.wav"))  
-        self.win_sound = pg.mixer.Sound(resource_path("sounds/pax6.wav"))
+        self.images_explosion = [load_image("sprites/e_{}.png".format(i))
+                                 for i in range(self.num_sprites)]
+        self.explosion_sound = load_sound("sounds/space_explosion.wav")  
+        self.win_sound = load_sound("sounds/pax6.wav")
         
     def update(self, limSupX, limSupY):
         self.rect.centerx += self.vx
@@ -116,7 +119,6 @@ class SpaceShip(pg.sprite.Sprite):
 
         if self.colision > 0:
             self.current_time += dt
-            self.images_explosion = [pg.image.load(resource_path("sprites/e_{}.png").format(i)) for i in range(self.num_sprites)]
             
             if self.contador_sonido == 0:
                 self.contador_sonido = 1
@@ -171,11 +173,11 @@ class Planet(pg.sprite.Sprite):
         self.rect.centery = 350
 
         if self.x == 1:
-            self.image = pg.image.load(resource_path("images/mercury.png"))
+            self.image = load_image("images/mercury.png")
         if self.x == 2:
-            self.image = pg.image.load(resource_path("images/venus.png"))
+            self.image = load_image("images/venus.png")
         if self.x == 3:
-            self.image = pg.image.load(resource_path("images/earth.png"))
+            self.image = load_image("images/earth.png")
 
 class Astronaut(pg.sprite.Sprite):
     vx = 0
@@ -188,13 +190,13 @@ class Astronaut(pg.sprite.Sprite):
 
         self.image = pg.Surface((self.w, self.h), pg.SRCALPHA, 32)
         self.rect = self.image.get_rect()
-        self.image_astronaut = pg.image.load(resource_path("images/astronaut.png"))
+        self.image_astronaut = load_image("images/astronaut.png")
         self.image_astronaut = pg.transform.scale(self.image_astronaut,(self.w, self.h))
         self.image.blit(self.image_astronaut, (0, 0))
         self.rect.x = x
         self.rect.y = y
      
-        self.ping = pg.mixer.Sound(resource_path("sounds/ping.wav"))
+        self.ping = load_sound("sounds/ping.wav")
 
     def update(self, limSupX, limSupY):
         self.rect.top += self.vy
@@ -236,7 +238,7 @@ class EnemyBonus(pg.sprite.Sprite):
         self.image = pg.Surface((self.w, self.h), pg.SRCALPHA, 32)    
         self.rect = self.image.get_rect()
         
-        self.image = pg.image.load(resource_path("images/alien.png"))
+        self.image = load_image("images/alien.png")
         self.image = pg.transform.scale(self.image,(self.w, self.h))
         self.image.blit(self.image, (0,0))
         self.reset()
