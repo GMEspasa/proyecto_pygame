@@ -1,6 +1,7 @@
 import pygame as pg
 from pygame.locals import *
-import sys, random, sqlite3
+import sys, random
+from paths import resource_path, open_score_db
 from sprites import *
 
 BLACK = (0,0,0)
@@ -37,47 +38,47 @@ class Game:
         self.angle = 0
         
         # Imagen fondo
-        self.bkg3 = pg.image.load("./resources/images/fondo3.jpg")
-        self.bkg1 = pg.image.load("./resources/images/fondo444.jpg")
-        self.bkg2 = pg.image.load("./resources/images/fondo555.jpg")
+        self.bkg3 = pg.image.load(resource_path("images/fondo3.jpg"))
+        self.bkg1 = pg.image.load(resource_path("images/fondo444.jpg"))
+        self.bkg2 = pg.image.load(resource_path("images/fondo555.jpg"))
 
         # Imagen vida
-        self.live1 = pg.image.load("./resources/images/lives.png")
-        self.live2 = pg.image.load("./resources/images/lives.png")
-        self.live3 = pg.image.load("./resources/images/lives.png")
+        self.live1 = pg.image.load(resource_path("images/lives.png"))
+        self.live2 = pg.image.load(resource_path("images/lives.png"))
+        self.live3 = pg.image.load(resource_path("images/lives.png"))
 
         # Imagenes Start
-        self.bkg_start = pg.image.load("./resources/images/fondo_start.jpg")
-        self.cockpit = pg.image.load("./resources/images/cabina.png")
+        self.bkg_start = pg.image.load(resource_path("images/fondo_start.jpg"))
+        self.cockpit = pg.image.load(resource_path("images/cabina.png"))
         
         # Imagenes Score
-        self.cup1 = pg.image.load("./resources/images/cup1.png")
-        self.cup2 = pg.image.load("./resources/images/cup2.png")
-        self.cup3 = pg.image.load("./resources/images/cup3.png")
+        self.cup1 = pg.image.load(resource_path("images/cup1.png"))
+        self.cup2 = pg.image.load(resource_path("images/cup2.png"))
+        self.cup3 = pg.image.load(resource_path("images/cup3.png"))
         
         # Imagenes Info, credits, instruciones, input
-        self.image_info = pg.image.load("./resources/images/fondo_info.jpg")
+        self.image_info = pg.image.load(resource_path("images/fondo_info.jpg"))
 
         # Imagenes Difficulty
-        self.image_difficulty = pg.image.load("./resources/images/fondo_difficulty.jpg")
+        self.image_difficulty = pg.image.load(resource_path("images/fondo_difficulty.jpg"))
 
         # Música y sonidos
-        self.intro_sound = pg.mixer.Sound('./resources/sounds/casa-asteroide.wav')
-        self.difficulty_sound = pg.mixer.Sound('./resources/sounds/pax4.wav')
-        self.level1_sound = pg.mixer.Sound('./resources/sounds/pax3.wav')
-        self.level2_sound = pg.mixer.Sound('./resources/sounds/pax5.wav')
-        self.level3_sound = pg.mixer.Sound('./resources/sounds/pax8.wav')
-        self.gameover_sound = pg.mixer.Sound('./resources/sounds/pax7.wav')
-        self.score_sound = pg.mixer.Sound('./resources/sounds/pax10.wav')
+        self.intro_sound = pg.mixer.Sound(resource_path("sounds/casa-asteroide.wav"))
+        self.difficulty_sound = pg.mixer.Sound(resource_path("sounds/pax4.wav"))
+        self.level1_sound = pg.mixer.Sound(resource_path("sounds/pax3.wav"))
+        self.level2_sound = pg.mixer.Sound(resource_path("sounds/pax5.wav"))
+        self.level3_sound = pg.mixer.Sound(resource_path("sounds/pax8.wav"))
+        self.gameover_sound = pg.mixer.Sound(resource_path("sounds/pax7.wav"))
+        self.score_sound = pg.mixer.Sound(resource_path("sounds/pax10.wav"))
 
         # Status inicial
         self.status = 'Start'
 
         # Fuentes utilizadas
-        self.font_mini = pg.font.Font("./resources/fonts/font.ttf", 20)
-        self.font_small = pg.font.Font("./resources/fonts/font.ttf", 30)
-        self.font = pg.font.Font("./resources/fonts/font.ttf", 40)
-        self.font_big = pg.font.Font('./resources/fonts/font.ttf', 60)
+        self.font_mini = pg.font.Font(resource_path("fonts/font.ttf"), 20)
+        self.font_small = pg.font.Font(resource_path("fonts/font.ttf"), 30)
+        self.font = pg.font.Font(resource_path("fonts/font.ttf"), 40)
+        self.font_big = pg.font.Font(resource_path("fonts/font.ttf"), 60)
         
         # Textos globales
         self.text_the_spacex = self.font_big.render("The SpaceX", True, COLOR_SCORE)
@@ -607,7 +608,7 @@ class Game:
         self.score_sound.set_volume(VOLUMEN)
         pg.time.set_timer(USEREVENT+1, 20000)
         
-        conn = sqlite3.connect('./data/score.db')
+        conn = open_score_db()
         cur = conn.cursor()
 
         datos = [self.word, self.all_score, self.final_score1, self.final_score2, self.final_score3]
@@ -741,7 +742,7 @@ class Game:
         start = False
         pg.time.set_timer(USEREVENT+1, 20000)
         
-        conn = sqlite3.connect('./data/score.db')
+        conn = open_score_db()
         cur = conn.cursor()
 
         query = "SELECT name, total FROM score ORDER BY total DESC LIMIT 3;"
