@@ -53,9 +53,10 @@ class NameInputScreen(Screen):
 
     def on_key(self, event):
         state = self.game.state
-        # Pendent al pas 3: `chr(event.key)` falla amb tecles especials (fletxes, F1...).
-        if len(state.name) <= 2 and event.key and str.upper(chr(event.key)) in ACCEPTED_KEYS:
-            state.name += str.upper(chr(event.key))
+        # `event.unicode` és buit en les tecles especials (fletxes, F1...), i llavors s'ignora.
+        char = event.unicode.upper()
+        if len(state.name) <= 2 and len(char) == 1 and char in ACCEPTED_KEYS:
+            state.name += char
         if event.key == pg.K_DELETE:
             state.name = ""
         if event.key == pg.K_SPACE:

@@ -30,6 +30,9 @@ class Screen:
                     self.on_key(event)
             self.draw()
             pg.display.flip()
+        # Un temporitzador viu (o un esdeveniment ja en cua) tancaria la pantalla següent.
+        pg.time.set_timer(TIMER_EVENT, 0)
+        pg.event.clear(TIMER_EVENT)
         self.leave()
         self.game.status = self.status
 
