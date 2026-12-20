@@ -17,7 +17,8 @@ Joc d'esquivar asteroides amb pygame, projecte del Bootcamp 0 de Keepcoding (202
 
 ## Convenis
 
-- Codi i noms de variables en castellà/anglès barrejat, tal com són; no els renomenis sense motiu.
+- Codi nou (noms de variables, funcions, textos del joc) en anglès; comentaris en català. El castellà ve del bootcamp i ja no s'usa.
+- El codi existent barreja castellà i anglès: es tradueix durant la neteja del pas 2, no abans.
 - Un PR petit per pas del pla, amb la prova de fum en verd.
 - Missatges de commit i PR en català.
 - Un canvi de comportament visible (velocitats, puntuació, dificultat) només si es demana explícitament.
