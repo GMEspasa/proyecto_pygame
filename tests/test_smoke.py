@@ -3,6 +3,9 @@
 Executar des de l'arrel del repo:  python -m unittest discover -s tests -v
 """
 import os
+import subprocess
+import sys
+import tempfile
 import unittest
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
@@ -11,6 +14,7 @@ os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 import pygame as pg
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
 
 
 class _Enough(Exception):
@@ -19,9 +23,7 @@ class _Enough(Exception):
 
 class SmokeTest(unittest.TestCase):
     def setUp(self):
-        # El codi carrega recursos amb rutes relatives ("./resources/...").
-        self._cwd = os.getcwd()
-        os.chdir(ROOT)
+        # Les rutes es resolen amb __file__: no cal canviar de directori.
         pg.init()
         self._flip = pg.display.flip
         self.frames = 0
@@ -37,7 +39,6 @@ class SmokeTest(unittest.TestCase):
     def tearDown(self):
         pg.display.flip = self._flip
         pg.quit()
-        os.chdir(self._cwd)
 
     def _game(self):
         import main
@@ -55,6 +56,35 @@ class SmokeTest(unittest.TestCase):
         with self.assertRaises(_Enough):
             game.loop_game()
         self.assertEqual(self.frames, 30)
+
+
+class PathsTest(unittest.TestCase):
+    def test_arrenca_des_d_un_altre_directori(self):
+        # Executa el joc en un procés net des de /tmp (fora de l'arrel del repo).
+        code = (
+            "import sys; sys.path.insert(0, %r); import pygame as pg; pg.init(); "
+            "import main; g = main.Game(); g.difficulty = 'Easy'; "
+            "pg.display.flip = lambda: sys.exit(0); g.start_game()" % ROOT
+        )
+        env = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
+        with tempfile.TemporaryDirectory() as tmp:
+            res = subprocess.run([sys.executable, "-c", code], cwd=tmp, env=env,
+                                 capture_output=True, text=True)
+        self.assertEqual(res.returncode, 0, res.stderr)
+
+    def test_crea_la_base_de_dades_si_falta(self):
+        import paths
+        with tempfile.TemporaryDirectory() as tmp:
+            old = paths.DB_PATH
+            paths.DB_PATH = os.path.join(tmp, "nou", "score.db")
+            try:
+                conn = paths.open_score_db()
+                conn.execute("INSERT INTO score (name, Total) VALUES ('A', 5)")
+                rows = conn.execute("SELECT name, total FROM score").fetchall()
+                conn.close()
+            finally:
+                paths.DB_PATH = old
+        self.assertEqual(rows, [("A", 5)])
 
 
 if __name__ == "__main__":

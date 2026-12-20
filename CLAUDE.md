@@ -4,13 +4,14 @@ Joc d'esquivar asteroides amb pygame, projecte del Bootcamp 0 de Keepcoding (202
 
 ## Executar i verificar
 
-- Joc: `python main.py` des de l'arrel del repo (les rutes són relatives; veure *Errors a no repetir*).
+- Joc: `python main.py` (funciona des de qualsevol directori; les rutes vénen de `paths.py`).
 - Prova de fum, sense pantalla ni so: `python -m unittest discover -s tests -v`. Fer-la córrer abans de dir que una cosa funciona.
-- `pygame==1.9.6` (a `requirements.txt`) no s'instal·la amb Python 3.13; la prova de fum funciona amb pygame 2.x. La migració és el pas 1 del pla.
+- `requirements.txt` demana `pygame>=2.0` (1.9.6 no s'instal·la amb Python 3.13).
 
 ## Estructura
 
 - `main.py`: classe `Game`, una pantalla per mètode (`start_game`, `game_difficulty`, `loop_game`, `inpt`, `score_list`, `hall_of_fame`…). `main_loop` tria el mètode segons `self.status`.
+- `paths.py`: rutes de recursos i obertura de la base de dades (la crea si falta).
 - `sprites.py`: `SpaceShip`, `Enemy`, `Planet`, `Astronaut`, `EnemyBonus`.
 - `resources/`: imatges, sons, tipografia. `data/score.db`: SQLite versionat, taula `score`.
 - `docs/DEUTE-TECNIC.md`: inventari de deute i punt de partida del pla de la Fase 1.
@@ -27,4 +28,4 @@ Joc d'esquivar asteroides amb pygame, projecte del Bootcamp 0 de Keepcoding (202
 
 Afegeix aquí una línia cada cop que t'equivoquis.
 
-- Les rutes de recursos són `./resources/...`: només funcionen des de l'arrel del repo.
+- No escriguis rutes `./resources/...` ni `./data/...`: fes servir `resource_path()` i `open_score_db()` de `paths.py`. Les proves han de córrer també des d'un altre directori.
