@@ -1,0 +1,39 @@
+"""Constants del joc: colors, pantalla, nivells i dificultats."""
+import pygame as pg
+
+SCREEN_SIZE = (1280, 720)
+FPS = 60
+VOLUME = 0.5
+
+BLACK = (0, 0, 0)
+COLOR_SCORE = (204, 153, 0)
+COLOR_SCORE2 = (204, 0, 0)
+COLOR_START = (51, 133, 255)
+
+COLOR_EASY = (81, 186, 26)
+COLOR_NORMAL = (189, 210, 30)
+COLOR_HARD = (228, 138, 33)
+COLOR_XTREM = (228, 33, 33)
+
+# Temporitzador compartit per totes les pantalles (sortida automàtica).
+TIMER_EVENT = pg.USEREVENT + 1
+
+# Cada dificultat multiplica la velocitat d'aparició d'enemics i la puntuació de victòria.
+DIFFICULTY_MULTIPLIER = {"Easy": 1, "Normal": 1.4, "Hard": 1.6, "Xtrem": 2.2}
+
+# Els valors depenen dels fotogrames per segon (només el 60 està provat).
+SPAWN_INTERVAL = {30: 5, 60: 10, 120: 20}
+WIN_SCORE_PER_LEVEL = {30: 1000, 60: 2000, 120: 4000}
+
+# Dades de cada nivell. `spawn_speed` es multiplica pel multiplicador de dificultat.
+LEVELS = {
+    1: {"name": "Braxis", "background": "images/fondo444.jpg", "music": "sounds/pax3.wav",
+        "enemies": 400, "spawn_speed": 0.1, "base_score": 500},
+    2: {"name": "Aiur", "background": "images/fondo555.jpg", "music": "sounds/pax5.wav",
+        "enemies": 600, "spawn_speed": 0.2, "base_score": 1000},
+    3: {"name": "Tarsonis", "background": "images/fondo3.jpg", "music": "sounds/pax8.wav",
+        "enemies": 1200, "spawn_speed": 0.3, "base_score": 1500},
+}
+
+# Bonificació del nivell 3 segons les vides que queden.
+LIVES_BONUS = {3: 600, 2: 400, 1: 200}
