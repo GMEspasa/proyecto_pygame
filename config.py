@@ -45,3 +45,8 @@ MAX_LIVES = 4
 
 # Probabilitat que un enemic que apareix sigui l'especial del nivell (zigzag, perseguidor, cometa).
 SPECIAL_ENEMY_CHANCE = 0.2
+
+# Efectes visuals: estrelles del fons i tremolor en xocar (en fotogrames).
+STAR_COUNT = 60
+SHAKE_FRAMES = 20
+SHAKE_AMPLITUDE = 8

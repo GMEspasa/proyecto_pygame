@@ -5,7 +5,8 @@ import pygame as pg
 
 from assets import load_image, load_sound
 from config import (COLOR_SCORE, COLOR_SCORE2, DIFFICULTY_MULTIPLIER, FPS, LEVELS,
-                    LIVES_BONUS, MAX_LIVES, POWERUP_INTERVAL, SCREEN_SIZE, SPECIAL_ENEMY_CHANCE, SPAWN_INTERVAL, VOLUME, WIN_SCORE_PER_LEVEL)
+                    LIVES_BONUS, MAX_LIVES, POWERUP_INTERVAL, SCREEN_SIZE, SPECIAL_ENEMY_CHANCE,
+                    SHAKE_AMPLITUDE, SHAKE_FRAMES, STAR_COUNT, SPAWN_INTERVAL, VOLUME, WIN_SCORE_PER_LEVEL)
 from sprites import (Astronaut, ChaserEnemy, CometEnemy, Enemy, EnemyBonus, Planet, PowerUp,
                      SpaceShip, ZigzagEnemy)
 
@@ -31,6 +32,11 @@ class PlayScreen:
         self.score_time = 1
         self.paused = False
         self.powerup_time = POWERUP_INTERVAL[FPS]
+        self.shake = 0
+        # Generador propi: les estrelles no toquen la seqüència aleatòria del joc.
+        rng = random.Random(7)
+        self.stars = [[rng.randrange(SCREEN_SIZE[0]), rng.randrange(SCREEN_SIZE[1]),
+                       rng.choice([1, 2, 3])] for _ in range(STAR_COUNT)]
         state.shield = False
         state.bonus_score = 0
         self.bg_x = 0
@@ -192,8 +198,13 @@ class PlayScreen:
                 self.spawn_left = 0
                 self.score_time = 0
 
+        if state.collision_count == 1:
+            self.shake = SHAKE_FRAMES
+
         if state.collision_count < self.score_time:
             self.score_time += 1
+            for star in self.stars:
+                star[0] = (star[0] - star[2] * 2) % SCREEN_SIZE[0]
             self.bg_x -= 2
             if self.bg_x <= -BACKGROUND_WIDTH:
                 self.bg_x = 0
@@ -281,6 +292,8 @@ class PlayScreen:
             background = game.backgrounds[level]
             screen.blit(background, (self.bg_x, 0))
             screen.blit(background, (self.bg_x + BACKGROUND_WIDTH, 0))
+            for x, y, speed in self.stars:
+                pg.draw.rect(screen, (255, 255, 255), (x, y, speed, speed))
 
         self.all_sprites.draw(screen)
         if state.shield and state.collision_count == 0:
@@ -307,5 +320,11 @@ class PlayScreen:
             screen.blit(self.restart_text, (500, 500))
         if self.paused:
             screen.blit(self.pause_text, (440, 330))
+        elif self.shake > 0:
+            # Tremolor: es desplaça el fotograma ja dibuixat uns píxels.
+            self.shake -= 1
+            offset = (random.randint(-SHAKE_AMPLITUDE, SHAKE_AMPLITUDE),
+                      random.randint(-SHAKE_AMPLITUDE, SHAKE_AMPLITUDE))
+            screen.blit(screen.copy(), offset)
 
         pg.display.flip()

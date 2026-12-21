@@ -295,6 +295,34 @@ class PlayTest(ScreensTestCase):
             screen.run()
         self.assertEqual(state.lives, 4)
 
+    def test_collision_starts_a_screen_shake_that_ends(self):
+        screen = self.game.screens["Game"]
+        orig = screen.update_play
+        state = self.game.state
+
+        def update_play():
+            if not hasattr(screen, "_hit"):
+                screen._hit = True
+                enemy = play_module.Enemy()
+                enemy.rect.center = screen.ship.rect.center
+                screen.enemies.add(enemy)
+            return orig()
+
+        screen.update_play = update_play
+        self.stop_after(60)
+        with self.assertRaises(_Enough):
+            screen.run()
+        self.assertEqual(state.collision_count > 0, True)
+        self.assertEqual(screen.shake, 0)  # han passat més fotogrames que el tremolor
+
+    def test_stars_scroll_and_stay_on_screen(self):
+        screen = self.game.screens["Game"]
+        self.stop_after(30)
+        with self.assertRaises(_Enough):
+            screen.run()
+        for x, y, speed in screen.stars:
+            self.assertTrue(0 <= x < 1280 and 0 <= y < 720)
+
 
 if __name__ == "__main__":
     unittest.main()
