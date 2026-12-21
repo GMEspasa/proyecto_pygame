@@ -14,7 +14,6 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 import assets
-from config import TIMER_EVENT
 import paths
 import scores
 from screens import play as play_module
@@ -138,14 +137,31 @@ class RobustnessTest(ScreensTestCase):
         asyncio.run(self.game.screens["End"].run())
         self.assertEqual(self.game.state.name, "Ñ1")
 
-    def test_timer_is_stopped_when_a_screen_exits(self):
-        calls = []
+    def test_screen_leaves_by_itself_after_its_timeout(self):
+        ticks = {"now": 1000}
+        original = pg.time.get_ticks
+        pg.time.get_ticks = lambda: ticks["now"]
+        self.addCleanup(setattr, pg.time, "get_ticks", original)
+        real_flip = pg.display.flip
+
+        def flip():
+            ticks["now"] += 5000  # cada fotograma "passen" 5 s
+            real_flip()
+
+        pg.display.flip = flip
+        asyncio.run(self.game.screens["Game over"].run())  # té sortida automàtica (20 s)
+        self.assertEqual(self.game.status, "Start")
+        self.assertGreaterEqual(ticks["now"], 21000)
+
+    def test_screen_does_not_use_timers_that_wasm_lacks(self):
+        def forbidden(*args):
+            raise AssertionError("pg.time.set_timer no existeix al navegador")
+
         original = pg.time.set_timer
-        pg.time.set_timer = lambda *args: (calls.append(args), original(*args))
+        pg.time.set_timer = forbidden
         self.addCleanup(setattr, pg.time, "set_timer", original)
         self.press(pg.K_ESCAPE)
-        asyncio.run(self.game.screens["Game over"].run())  # té sortida automàtica
-        self.assertEqual(calls, [(TIMER_EVENT, 20000), (TIMER_EVENT, 0)])
+        asyncio.run(self.game.screens["Game over"].run())
 
     def test_database_is_created_when_missing(self):
         self.assertFalse(os.path.exists(paths.DB_PATH))

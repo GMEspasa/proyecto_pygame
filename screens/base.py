@@ -3,8 +3,6 @@ import asyncio
 
 import pygame as pg
 
-from config import TIMER_EVENT
-
 
 class Screen:
     # Mil·lisegons fins a la sortida automàtica; `None` si no en té.
@@ -18,27 +16,25 @@ class Screen:
     async def run(self):
         self.done = False
         self.status = self.next_status
-        if self.timeout_ms:
-            pg.time.set_timer(TIMER_EVENT, self.timeout_ms)
+        # Sortida automàtica: es comprova a mà perquè `pg.time.set_timer` no existeix al navegador (WASM).
+        deadline = pg.time.get_ticks() + self.timeout_ms if self.timeout_ms else None
         self.enter()
         while not self.done:
             self.update()
             for event in pg.event.get():
                 if event.type == pg.QUIT:
                     self.game.quit()
-                elif event.type == TIMER_EVENT:
-                    self.on_timeout()
                 elif event.type == pg.KEYDOWN:
                     self.on_key(event)
                 elif event.type == pg.MOUSEBUTTONDOWN:
                     self.on_click(event.pos)
+            if deadline is not None and pg.time.get_ticks() >= deadline:
+                deadline += self.timeout_ms
+                self.on_timeout()
             self.draw()
             pg.display.flip()
             # Cedeix el control al navegador (pygbag); a l'escriptori no té cap efecte.
             await asyncio.sleep(0)
-        # Un temporitzador viu (o un esdeveniment ja en cua) tancaria la pantalla següent.
-        pg.time.set_timer(TIMER_EVENT, 0)
-        pg.event.clear(TIMER_EVENT)
         self.leave()
         self.game.status = self.status
 
