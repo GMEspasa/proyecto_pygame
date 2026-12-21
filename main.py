@@ -4,7 +4,7 @@ import sys
 import pygame as pg
 
 from assets import load_font, load_image
-from config import BLACK, COLOR_SCORE, COLOR_START, LEVELS, SCREEN_SIZE
+from config import BLACK, COLOR_SCORE, COLOR_START, LEVELS, SCREEN_SIZE, WEB_AUDIO_BUFFER
 from screens.end import GameOverScreen, HallOfFameScreen, NameInputScreen, ScoreScreen
 from screens.menus import CreditsScreen, DifficultyScreen, InfoScreen, StartScreen
 from screens.play import PlayScreen
@@ -64,6 +64,8 @@ class Game:
 
 
 async def main():
+    if sys.platform == "emscripten":
+        pg.mixer.pre_init(44100, -16, 2, WEB_AUDIO_BUFFER)
     pg.init()
     game = Game()
     await game.main_loop()

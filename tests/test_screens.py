@@ -492,16 +492,51 @@ class TouchTest(ScreensTestCase):
         self.assertEqual(self.game.state.name, "ABC")
         self.assertEqual(self.game.status, "Score")
 
-    def test_ship_follows_the_finger_and_buttons_work(self):
+    def test_ship_moves_like_the_finger_even_far_from_it(self):
         screen = self.game.screens["Game"]
+        frame = {"n": 0}
         pg.mouse.get_pressed = lambda *a, **k: (True, False, False)
-        pg.mouse.get_pos = lambda: (300, 600)
+        # El dit comença a baix a l'esquerra (lluny de la nau, que és a dalt) i baixa 120 px.
+        pg.mouse.get_pos = lambda: (100, 600 + min(frame["n"], 120))
         self.addCleanup(setattr, pg.mouse, "get_pressed", pg.mouse.get_pressed)
         self.game.touch_mode = True
-        self.stop_after(30)
+        real_flip = pg.display.flip
+        start = {}
+
+        def flip():
+            frame["n"] += 1
+            start.setdefault("y", screen.ship.rect.centery)
+            if frame["n"] >= 150:
+                raise _Enough
+            real_flip()
+
+        pg.display.flip = flip
         with self.assertRaises(_Enough):
             asyncio.run(screen.run())
-        self.assertGreater(screen.ship.rect.centery, 400)
+        # La nau no salta al dit (y=600): només es mou aprox. 120 * guany cap avall.
+        moved = screen.ship.rect.centery - start["y"]
+        self.assertGreater(moved, 100)
+        self.assertLess(screen.ship.rect.centery, 600)
+
+    def test_releasing_the_finger_sets_a_new_origin(self):
+        screen = self.game.screens["Game"]
+        pg.mouse.get_pressed = lambda *a, **k: (False, False, False)
+        self.addCleanup(setattr, pg.mouse, "get_pressed", pg.mouse.get_pressed)
+        real_flip = pg.display.flip
+        frame = {"n": 0}
+
+        def flip():
+            frame["n"] += 1
+            if frame["n"] == 1:
+                screen.touch_origin = (500, 300)  # com si el dit hagués estat a la pantalla
+            if frame["n"] >= 3:
+                raise _Enough
+            real_flip()
+
+        pg.display.flip = flip
+        with self.assertRaises(_Enough):
+            asyncio.run(screen.run())
+        self.assertIsNone(screen.touch_origin)
 
     def test_pause_and_exit_buttons(self):
         screen = self.game.screens["Game"]

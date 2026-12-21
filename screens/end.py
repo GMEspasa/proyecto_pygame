@@ -27,9 +27,10 @@ class GameOverScreen(Screen):
         pg.mixer.set_num_channels(1)
 
     def update(self):
-        # Es torna a demanar a cada fotograma: si el so acaba, es repeteix (com a l'original).
-        self.sound.play(0)
-        self.sound.set_volume(VOLUME)
+        # Si el so acaba, es repeteix (com a l'original); no es torna a demanar mentre sona.
+        if not pg.mixer.get_busy():
+            self.sound.play(0)
+            self.sound.set_volume(VOLUME)
 
     def leave(self):
         pg.mixer.stop()
