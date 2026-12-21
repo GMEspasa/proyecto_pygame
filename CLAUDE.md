@@ -33,3 +33,5 @@ Afegeix aquí una línia cada cop que t'equivoquis.
 - No escriguis rutes `./resources/...` ni `./data/...`: fes servir `resource_path()` i `open_score_db()` de `paths.py`. Les proves han de córrer també des d'un altre directori.
 - Un refactor "sense canvi de comportament" es comprova comparant fotogrames amb la versió anterior (mateixa llavor de `random`, entrada simulada, hash de la pantalla a cada `flip`), no només amb les proves. Així es veuen coses com que `self.image.blit(self.image, ...)` no és codi mort: canvia l'alfa de les vores.
 - La memòria cau d'`assets.py` s'ha de buidar (`assets.clear_cache()`) si es fa `pg.quit()` i `pg.init()` a les proves; si no, `Font` i `Sound` antics fan caure Python (segfault).
+- No facis servir `chr(event.key)` per escriure text: fes servir `event.unicode` (buit a les tecles especials) i comprova que té un sol caràcter, perquè `"" in "ABC"` és `True`.
+- Les funcions de `scores.py` no deixen sortir errors de SQLite: capturen `sqlite3.Error` i `OSError` (mai `except:` buit) i avisen per `logging`. Una prova de la base trencada es fa posant un directori on hauria d'anar `score.db`.

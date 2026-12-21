@@ -13,6 +13,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 import assets
+from config import TIMER_EVENT
 import paths
 import scores
 from screens import play as play_module
@@ -62,8 +63,10 @@ class ScreensTestCase(unittest.TestCase):
 
         pg.display.flip = flip
 
-    def press(self, key):
-        pg.event.post(pg.event.Event(pg.KEYDOWN, key=key, unicode="", mod=0))
+    def press(self, key, unicode=None):
+        if unicode is None:  # com un teclat real: les lletres tenen caràcter, les especials no
+            unicode = chr(key) if 32 < key < 127 else ""
+        pg.event.post(pg.event.Event(pg.KEYDOWN, key=key, unicode=unicode, mod=0))
 
 
 class ScoresTest(ScreensTestCase):
@@ -120,6 +123,58 @@ class MenuScreensTest(ScreensTestCase):
         self.press(pg.K_DELETE)
         self.game.screens["Hall of fame"].run()
         self.assertEqual(scores.top_scores(), [])
+
+
+class RobustnessTest(ScreensTestCase):
+    def test_name_ignores_special_keys_and_accepts_layout_characters(self):
+        # Fletxes, F1 i una tecla amb codi enorme no han de fer caure el joc ni escriure res.
+        for key in (pg.K_UP, pg.K_F1, pg.K_KP_ENTER, 1 << 30):
+            self.press(key)
+        self.press(pg.K_n, "ñ")
+        self.press(pg.K_KP1, "1")
+        self.press(pg.K_COMMA, ",")
+        self.press(pg.K_SPACE)
+        self.game.screens["End"].run()
+        self.assertEqual(self.game.state.name, "Ñ1")
+
+    def test_timer_is_stopped_when_a_screen_exits(self):
+        calls = []
+        original = pg.time.set_timer
+        pg.time.set_timer = lambda *args: (calls.append(args), original(*args))
+        self.addCleanup(setattr, pg.time, "set_timer", original)
+        self.press(pg.K_ESCAPE)
+        self.game.screens["Game over"].run()  # té sortida automàtica
+        self.assertEqual(calls, [(TIMER_EVENT, 20000), (TIMER_EVENT, 0)])
+
+    def test_database_is_created_when_missing(self):
+        self.assertFalse(os.path.exists(paths.DB_PATH))
+        self.assertTrue(scores.save_score("A", 1, 0, 0, 0))
+        self.assertEqual(scores.top_scores(), [("A", 1)])
+
+    def test_database_errors_do_not_crash(self):
+        # Un directori en lloc del fitxer: `sqlite3.connect` falla amb `OperationalError`.
+        os.makedirs(paths.DB_PATH)
+        with self.assertLogs("scores", "WARNING"):
+            self.assertFalse(scores.save_score("A", 1, 0, 0, 0))
+            self.assertEqual(scores.top_scores(), [])
+            self.assertFalse(scores.clear_scores())
+
+    def test_score_screen_survives_a_broken_database(self):
+        os.makedirs(paths.DB_PATH)
+        self.stop_after(3)
+        with self.assertLogs("scores", "WARNING"), self.assertRaises(_Enough):
+            self.game.screens["Score"].run()
+
+    def test_ship_moves_only_while_key_is_held(self):
+        screen = self.game.screens["Game"]
+        self.stop_after(3)
+        pg.key.get_pressed = lambda: _Keys(pg.K_w)
+        with self.assertRaises(_Enough):
+            screen.run()
+        self.assertEqual(screen.ship.vy, -3)  # accelera un punt per fotograma mentre es prem
+        pg.key.get_pressed = lambda: _Keys()
+        screen.handle_input()
+        self.assertEqual(screen.ship.vy, 0)
 
 
 class PlayTest(ScreensTestCase):

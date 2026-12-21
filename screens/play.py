@@ -102,37 +102,14 @@ class PlayScreen:
         self.spawn_step = data["spawn_speed"] * self.multiplier
 
     def handle_input(self):
-        # Pendent al pas 3: aquesta funció barreja esdeveniments i teclat.
+        """Només es mira l'estat del teclat; els esdeveniments serveixen per tancar la finestra."""
         state = self.game.state
-        won = self.score_time == state.win_score
-        for event in pg.event.get():
-            if event.type == pg.QUIT:
-                self.game.quit()
-
-            if not won:
-                if state.collision_count >= 1:
-                    self.ship.vy = 0
-                elif event.type == pg.KEYDOWN:
-                    if event.key == pg.K_w:
-                        self.ship.vy = -1
-                    elif event.key == pg.K_s:
-                        self.ship.vy = 1
-            else:
-                self.ship.vy = 0
-                if event.type == pg.KEYDOWN:
-                    if event.key == pg.K_UP:
-                        self.astronaut.vy = -1
-                    elif event.key == pg.K_DOWN:
-                        self.astronaut.vy = 1
-                    elif event.key == pg.K_LEFT:
-                        self.astronaut.vx = -1
-                    elif event.key == pg.K_RIGHT:
-                        self.astronaut.vx = 1
-                    elif event.key == pg.K_l:
-                        state.angle += 1
+        if pg.event.get(pg.QUIT):
+            self.game.quit()
+        pg.event.clear()
 
         keys = pg.key.get_pressed()
-        if not won:
+        if self.score_time != state.win_score:
             if state.collision_count >= 1:
                 self.ship.vy = 0
             elif keys[pg.K_w]:

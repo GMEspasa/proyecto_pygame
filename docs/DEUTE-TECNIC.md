@@ -76,3 +76,10 @@ No comprovat: el balanç dels nivells i la jugabilitat (no s'ha jugat); l'execuc
 Fet al pas 2 (PR 4 i següent): 7 (estat inicialitzat a `GameState`), 9 (recursos amb memòria cau), 10, 11, 15 (codi mort, excepte `self.image.blit(self.image, ...)`, que no és mort: canvia l'alfa de les vores) i 16 (`import *`). Tot el codi és en anglès.
 Queden: 1 i 2 ja fets al pas 1; 3, 4, 5, 6 i 13 al pas 3; 8 al pas 4; 12 només a mitges (la música de Start i Difficulty comença un cop en entrar; la de Game over es repeteix com abans); 14 i 17 es deixen com són (canviarien el joc).
 Nota sobre el punt 4: amb menys de 3 puntuacions ja es dibuixaven les files existents; ara s'itera sobre les files reals.
+
+## Estat després del pas 3
+
+Fet: 3 (la base es crea sola amb `CREATE TABLE IF NOT EXISTS`; ja ho feia el pas 2), 4 (cap `except:` buit; `scores.py` només captura `sqlite3.Error` i `OSError`, avisa per `logging` i el joc continua), 5 (el nom s'escriu amb `event.unicode`; les tecles especials s'ignoren), 6 (`PlayScreen.handle_input` només llegeix `get_pressed()`; els esdeveniments només serveixen per a `QUIT`) i 13 (`Screen.run` atura el temporitzador i buida els seus esdeveniments en sortir).
+Canvi de comportament visible, conseqüència del punt 6: abans, en prémer una tecla, l'esdeveniment `KEYDOWN` posava la velocitat a ±1 i el sondeig de teclat hi sumava un altre pas el mateix fotograma (nau: -2 en comptes de -1; astronauta: ±1,5 en comptes de ±0,5; tecla L: +6 en comptes de +5). Ara només hi ha el pas del sondeig. Després del primer fotograma la nau accelera igual però amb un punt de velocitat menys.
+Queden: 8 al pas 4; 12 parcial; 14 i 17 es deixen com són.
+Nota nova: si no hi ha dispositiu d'àudio, `pg.mixer` falla en arrencar (`pygame.error`); no s'ha tractat. Si la base falla, la pantalla de puntuació no ho diu al jugador (només s'avisa per `logging`).
