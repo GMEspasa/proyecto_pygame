@@ -215,6 +215,15 @@ class PlayTest(ScreensTestCase):
             self.game.screens["Game"].run()
         self.assertEqual((self.game.state.level, self.game.state.lives), (1, 3))
 
+    def test_new_game_does_not_keep_scores_of_the_previous_one(self):
+        state = self.game.state
+        state.level = 4
+        state.level_scores = [1500, 2000, 3000]
+        pg.key.get_pressed = lambda: _Keys(pg.K_ESCAPE)
+        self.game.screens["Game"].run()
+        self.assertEqual(state.level_scores[1:], [0, 0])
+        self.assertLess(state.all_score, 1000)
+
 
 if __name__ == "__main__":
     unittest.main()
