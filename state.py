@@ -7,6 +7,7 @@ class GameState:
         self.level = 1
         self.lives = 3
         self.collision_count = 0
+        self.shield = False  # escut actiu: absorbeix el proper impacte
         self.bonus_score = 10
         self.angle = 0  # rotació de l'astronauta al joc bonus
         self.level_scores = [0, 0, 0]

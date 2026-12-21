@@ -30,6 +30,29 @@ class SpritesTestCase(unittest.TestCase):
         assets.clear_cache()
 
 
+class SpecialEnemyTest(SpritesTestCase):
+    def test_zigzag_moves_vertically_and_stays_on_screen(self):
+        enemy = sprites.ZigzagEnemy()
+        ys = set()
+        for _ in range(200):
+            enemy.update(*config.SCREEN_SIZE)
+            ys.add(enemy.rect.centery)
+            self.assertTrue(0 < enemy.rect.centery < config.SCREEN_SIZE[1])
+        self.assertGreater(len(ys), 5)
+
+    def test_chaser_approaches_the_ship_height(self):
+        ship = sprites.SpaceShip(100, 350)
+        enemy = sprites.ChaserEnemy(ship)
+        enemy.rect.centery = 100
+        for _ in range(30):
+            enemy.update(*config.SCREEN_SIZE)
+        self.assertGreater(enemy.rect.centery, 100)
+
+    def test_comet_is_faster_than_a_normal_enemy(self):
+        for _ in range(20):
+            self.assertLess(sprites.CometEnemy().vx, min(sprites.ENEMY_SPEEDS))
+
+
 class EnemyTest(SpritesTestCase):
     def test_spawns_off_screen_on_the_right_with_a_valid_speed(self):
         for _ in range(20):

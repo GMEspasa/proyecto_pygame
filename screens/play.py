@@ -1,10 +1,14 @@
 """Pantalla de partida: un nivell per execució de `run`."""
+import random
+
 import pygame as pg
 
 from assets import load_image, load_sound
 from config import (COLOR_SCORE, COLOR_SCORE2, DIFFICULTY_MULTIPLIER, FPS, LEVELS,
-                    LIVES_BONUS, SCREEN_SIZE, SPAWN_INTERVAL, VOLUME, WIN_SCORE_PER_LEVEL)
-from sprites import Astronaut, Enemy, EnemyBonus, Planet, SpaceShip
+                    LIVES_BONUS, MAX_LIVES, POWERUP_INTERVAL, SCREEN_SIZE, SPECIAL_ENEMY_CHANCE,
+                    SHAKE_AMPLITUDE, SHAKE_FRAMES, STAR_COUNT, SPAWN_INTERVAL, VOLUME, WIN_SCORE_PER_LEVEL)
+from sprites import (Astronaut, ChaserEnemy, CometEnemy, Enemy, EnemyBonus, Planet, PowerUp,
+                     SpaceShip, ZigzagEnemy)
 
 BACKGROUND_WIDTH = 2560
 
@@ -14,16 +18,26 @@ class PlayScreen:
         self.game = game
         self.lives_image = load_image("images/lives.png")
         self.restart_text = game.font.render("<R> - Restart level", True, COLOR_SCORE)
+        self.pause_text = game.font.render("PAUSE - <P> to continue", True, COLOR_SCORE)
         self.level_names = {n: game.font.render(data["name"], True, COLOR_SCORE)
                             for n, data in LEVELS.items()}
         self.level_music = {n: load_sound(data["music"]) for n, data in LEVELS.items()}
         # Text de la puntuació: es conserva entre fotogrames, com a l'original.
         self.score_text = game.font.render("0", True, COLOR_SCORE)
+        self.pickup_sound = load_sound("sounds/ping.wav")
 
     def run(self):
         game = self.game
         state = game.state
         self.score_time = 1
+        self.paused = False
+        self.powerup_time = POWERUP_INTERVAL[FPS]
+        self.shake = 0
+        # Generador propi: les estrelles no toquen la seqüència aleatòria del joc.
+        rng = random.Random(7)
+        self.stars = [[rng.randrange(SCREEN_SIZE[0]), rng.randrange(SCREEN_SIZE[1]),
+                       rng.choice([1, 2, 3])] for _ in range(STAR_COUNT)]
+        state.shield = False
         state.bonus_score = 0
         self.bg_x = 0
 
@@ -35,6 +49,7 @@ class PlayScreen:
         self.planets = pg.sprite.Group()
         self.enemies = pg.sprite.Group()
         self.bonus_enemies = pg.sprite.Group()
+        self.powerups = pg.sprite.Group()
         self.all_sprites = pg.sprite.Group(self.ship)
 
         self.config_level()
@@ -44,6 +59,16 @@ class PlayScreen:
         while not finished:
             self.handle_input()
             self.clock.tick_busy_loop(FPS)  # més precís però gasta més CPU
+
+            if self.paused:
+                # En pausa no s'avança res; només es pot reprendre o sortir amb ESC.
+                if pg.key.get_pressed()[pg.K_ESCAPE]:
+                    pg.mixer.stop()
+                    state.collision_count = 0
+                    state.level = 5
+                    finished = True
+                self.render()
+                continue
 
             if self.score_time != state.win_score:
                 if self.update_play():
@@ -103,11 +128,16 @@ class PlayScreen:
         self.spawn_step = data["spawn_speed"] * self.multiplier
 
     def handle_input(self):
-        """Només es mira l'estat del teclat; els esdeveniments serveixen per tancar la finestra."""
+        """Es mira l'estat del teclat; els esdeveniments serveixen per tancar la finestra i per la pausa."""
         state = self.game.state
-        if pg.event.get(pg.QUIT):
+        events = pg.event.get()
+        if any(event.type == pg.QUIT for event in events):
             self.game.quit()
-        pg.event.clear()
+        for event in events:
+            if event.type == pg.KEYDOWN and event.key == pg.K_p:
+                self.toggle_pause()
+        if self.paused:
+            return
 
         keys = pg.key.get_pressed()
         if self.score_time != state.win_score:
@@ -135,6 +165,14 @@ class PlayScreen:
                 self.astronaut.vy = 0
                 self.astronaut.vx = 0
 
+    def toggle_pause(self):
+        """Posa o treu la pausa; els sons s'aturen i es reprenen on eren."""
+        self.paused = not self.paused
+        if self.paused:
+            pg.mixer.pause()
+        else:
+            pg.mixer.unpause()
+
     def update_play(self):
         """Partida en marxa: enemics, col·lisions, puntuació i fons.
 
@@ -145,16 +183,28 @@ class PlayScreen:
         if self.spawn_time <= 0 and self.spawn_left > 0:
             self.spawn_left -= 1
             self.spawn_time = self.spawn_interval
-            self.enemies.add(Enemy())
+            self.enemies.add(self.new_enemy())
             self.all_sprites.add(self.enemies)
 
-        for _ in self.ship.check_collision(self.enemies, FPS):
-            state.collision_count += 1
-            self.spawn_left = 0
-            self.score_time = 0
+        self.update_powerups()
+
+        if state.shield:
+            # L'escut destrueix l'enemic que toca la nau i es gasta.
+            if pg.sprite.spritecollide(self.ship, self.enemies, True):
+                state.shield = False
+        else:
+            for _ in self.ship.check_collision(self.enemies, FPS):
+                state.collision_count += 1
+                self.spawn_left = 0
+                self.score_time = 0
+
+        if state.collision_count == 1:
+            self.shake = SHAKE_FRAMES
 
         if state.collision_count < self.score_time:
             self.score_time += 1
+            for star in self.stars:
+                star[0] = (star[0] - star[2] * 2) % SCREEN_SIZE[0]
             self.bg_x -= 2
             if self.bg_x <= -BACKGROUND_WIDTH:
                 self.bg_x = 0
@@ -166,6 +216,38 @@ class PlayScreen:
                    and pg.key.get_pressed()[pg.K_r])
         self.score_text = self.game.font.render(str(self.score_time), True, COLOR_SCORE)
         return restart
+
+    def new_enemy(self):
+        """Enemic normal o, de tant en tant, l'especial del nivell."""
+        if random.random() < SPECIAL_ENEMY_CHANCE:
+            level = self.game.state.level
+            if level == 1:
+                return ZigzagEnemy()
+            if level == 2:
+                return ChaserEnemy(self.ship)
+            return CometEnemy()
+        return Enemy()
+
+    def update_powerups(self):
+        """Fa aparèixer i recollir bonus mentre la nau no ha xocat."""
+        state = self.game.state
+        if state.collision_count > 0:
+            return
+        self.powerup_time -= 1
+        if self.powerup_time <= 0:
+            self.powerup_time = POWERUP_INTERVAL[FPS]
+            kinds = [kind for kind in PowerUp.KINDS
+                     if (kind == "shield" and not state.shield)
+                     or (kind == "life" and state.lives < MAX_LIVES)]
+            if kinds:
+                self.powerups.add(PowerUp(random.choice(kinds)))
+                self.all_sprites.add(self.powerups)
+        for powerup in pg.sprite.spritecollide(self.ship, self.powerups, True):
+            self.pickup_sound.play()
+            if powerup.kind == "shield":
+                state.shield = True
+            else:
+                state.lives = min(state.lives + 1, MAX_LIVES)
 
     def update_landing(self):
         """Nivell superat: la nau aterra al planeta."""
@@ -210,8 +292,12 @@ class PlayScreen:
             background = game.backgrounds[level]
             screen.blit(background, (self.bg_x, 0))
             screen.blit(background, (self.bg_x + BACKGROUND_WIDTH, 0))
+            for x, y, speed in self.stars:
+                pg.draw.rect(screen, (255, 255, 255), (x, y, speed, speed))
 
         self.all_sprites.draw(screen)
+        if state.shield and state.collision_count == 0:
+            pg.draw.circle(screen, (180, 220, 255), self.ship.rect.center, 38, 3)
 
         screen.blit(game.score_label, (10, 20))
         screen.blit(self.score_text, (150, 20))
@@ -232,5 +318,13 @@ class PlayScreen:
                 screen.blit(bonus, (150, 60))
         if state.collision_count > 0 and state.lives >= 1:
             screen.blit(self.restart_text, (500, 500))
+        if self.paused:
+            screen.blit(self.pause_text, (440, 330))
+        elif self.shake > 0:
+            # Tremolor: es desplaça el fotograma ja dibuixat uns píxels.
+            self.shake -= 1
+            offset = (random.randint(-SHAKE_AMPLITUDE, SHAKE_AMPLITUDE),
+                      random.randint(-SHAKE_AMPLITUDE, SHAKE_AMPLITUDE))
+            screen.blit(screen.copy(), offset)
 
         pg.display.flip()

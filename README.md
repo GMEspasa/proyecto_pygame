@@ -19,11 +19,13 @@ Joc d'esquivar asteroides fet amb pygame: pilotes una nau a través de tres nive
 | Tecla | Acció |
 | --- | --- |
 | `W` / `S` | Mou la nau amunt / avall |
+| `P` | Pausa i reprèn la partida |
 | `R` | Reinicia el nivell després d'un impacte |
 | `ESPAI` | Comença, continua o passa al nivell següent |
 | `ESC` | Surt de la pantalla actual |
 | `I`, `C`, `H` | Al menú: instruccions, crèdits, Hall of Fame |
 | `E`, `N`, `H`, `X` | A la tria de dificultat: Easy, Normal, Hard, Xtrem |
+| (bonus) | Agafa l'escut (cercle blau: absorbeix un impacte) i el cor (una vida extra, màxim 4) |
 | Fletxes i `L` | Joc bonus: mou l'astronauta i el fa girar |
 
 | Menú d'inici | Dificultat | Instruccions |

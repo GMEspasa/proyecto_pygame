@@ -37,3 +37,16 @@ LEVELS = {
 
 # Bonificació del nivell 3 segons les vides que queden.
 LIVES_BONUS = {3: 600, 2: 400, 1: 200}
+
+# Bonus que cauen durant el nivell (escut i vida extra): fotogrames entre aparicions.
+POWERUP_INTERVAL = {30: 300, 60: 600, 120: 1200}
+# Màxim de vides; més no hi caben a la pantalla.
+MAX_LIVES = 4
+
+# Probabilitat que un enemic que apareix sigui l'especial del nivell (zigzag, perseguidor, cometa).
+SPECIAL_ENEMY_CHANCE = 0.2
+
+# Efectes visuals: estrelles del fons i tremolor en xocar (en fotogrames).
+STAR_COUNT = 60
+SHAKE_FRAMES = 20
+SHAKE_AMPLITUDE = 8
