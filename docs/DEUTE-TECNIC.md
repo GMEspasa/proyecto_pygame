@@ -83,3 +83,20 @@ Fet: 3 (la base es crea sola amb `CREATE TABLE IF NOT EXISTS`; ja ho feia el pas
 Canvi de comportament visible, conseqüència del punt 6: abans, en prémer una tecla, l'esdeveniment `KEYDOWN` posava la velocitat a ±1 i el sondeig de teclat hi sumava un altre pas el mateix fotograma (nau: -2 en comptes de -1; astronauta: ±1,5 en comptes de ±0,5; tecla L: +6 en comptes de +5). Ara només hi ha el pas del sondeig. Després del primer fotograma la nau accelera igual però amb un punt de velocitat menys.
 Queden: 8 al pas 4; 12 parcial; 14 i 17 es deixen com són.
 Nota nova: si no hi ha dispositiu d'àudio, `pg.mixer` falla en arrencar (`pygame.error`); no s'ha tractat. Si la base falla, la pantalla de puntuació no ho diu al jugador (només s'avisa per `logging`).
+
+## Balanç final de la Fase 1 (pas 6)
+
+`ponytail-debt` no troba cap marcador `shortcut:` (0 marcadors, 0 sense trigger): cap drecera és oculta. De les 17 troballes del pas 0:
+
+- **Resoltes (14):** 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15 i 16.
+- **A mitges (1):** 12. La música de Start i Difficulty comença un sol cop en entrar; la de Game over es repeteix a cada fotograma, com a l'original.
+- **Es deixen com són a propòsit (2):** 14 (velocitats lligades a `FPS`; només el 60 està provat, ara documentat a `config.py`) i 17 (`tick_busy_loop`; canviar-ho és decisió de l'autor).
+
+Troballes noves de la revisió final:
+
+- **Corregida:** en començar una partida nova només es posava a zero la puntuació del nivell 1; els nivells 2 i 3 arrossegaven la de la partida anterior i inflaven el total desat. Ja passava a l'original. Té prova.
+- **Oberta:** sense dispositiu d'àudio `pg.mixer` falla en arrencar (`pygame.error`).
+- **Oberta:** si la base falla, la pantalla de puntuació no ho diu al jugador (només `logging`).
+- **Oberta:** `Delete` al Hall of Fame esborra tota la taula sense demanar confirmació.
+- **Oberta (comportament de l'original):** al joc bonus els extraterrestres només es comproven en els fotogrames en què n'apareix un.
+- **Oberta:** el joc no s'ha jugat a mà; la verificació és per proves i, als refactors, per comparació de fotogrames.
