@@ -89,6 +89,7 @@ class PlayScreen:
             state.lives = 3
             state.win_score = 0
             state.bonus_score = 0
+            state.level_scores = [0, 0, 0]
 
         level = state.level
         data = LEVELS[level]
