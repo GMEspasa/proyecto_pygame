@@ -11,7 +11,7 @@ from config import (COLOR_SCORE, COLOR_SCORE2, DIFFICULTY_MULTIPLIER, FPS, LEVEL
                     LIVES_BONUS, MAX_LIVES, POWERUP_INTERVAL, SCREEN_SIZE, SPECIAL_ENEMY_CHANCE,
                     SHAKE_AMPLITUDE, SHAKE_FRAMES, STAR_COUNT,
                     ENDLESS_DEATH_FRAMES, ENDLESS_MAX_RAMP, ENDLESS_RAMP_FRAMES,
-                    TOUCH_EXIT_RECT, TOUCH_MAX_SPEED, TOUCH_PAUSE_RECT, SPAWN_INTERVAL, VOLUME, WIN_SCORE_PER_LEVEL)
+                    TOUCH_EXIT_RECT, TOUCH_GAIN, TOUCH_MAX_SPEED, TOUCH_PAUSE_RECT, SPAWN_INTERVAL, VOLUME, WIN_SCORE_PER_LEVEL)
 from sprites import (Astronaut, ChaserEnemy, CometEnemy, Enemy, EnemyBonus, Planet, PowerUp,
                      SpaceShip, ZigzagEnemy)
 
@@ -43,6 +43,7 @@ class PlayScreen:
         self.paused = False
         self.tap = False
         self.exit_requested = False
+        self.touch_origin = None
         self.death_frames = 0
         self.powerup_time = POWERUP_INTERVAL[FPS]
         self.shake = 0
@@ -157,6 +158,8 @@ class PlayScreen:
         if any(event.type == pg.QUIT for event in events):
             self.game.quit()
         self.tap = False
+        if not pg.mouse.get_pressed()[0]:
+            self.touch_origin = None  # el proper toc fixa un origen nou
         for event in events:
             if event.type == pg.KEYDOWN and event.key == pg.K_p:
                 self.toggle_pause()
@@ -170,10 +173,17 @@ class PlayScreen:
             if state.collision_count >= 1:
                 self.ship.vy = 0
             elif self.game.touch_mode and pg.mouse.get_pressed()[0]:
-                # La nau segueix el dit en vertical, amb una velocitat màxima.
-                offset = (pg.mouse.get_pos()[1] - self.ship.rect.centery) // 3
+                # Control relatiu: la nau es mou en vertical el que es mou el dit des d'on s'ha posat,
+                # així el dit pot estar lluny de la nau i no la tapa.
+                finger_y = pg.mouse.get_pos()[1]
+                if self.touch_origin is None:
+                    self.touch_origin = (finger_y, self.ship.rect.centery)
+                finger_start, ship_start = self.touch_origin
+                target = ship_start + TOUCH_GAIN * (finger_y - finger_start)
+                offset = int(target - self.ship.rect.centery) // 3
                 self.ship.vy = max(-TOUCH_MAX_SPEED, min(TOUCH_MAX_SPEED, offset))
             elif keys[pg.K_w]:
+                self.touch_origin = None
                 self.ship.vy -= 1
             elif keys[pg.K_s]:
                 self.ship.vy += 1

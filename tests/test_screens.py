@@ -81,6 +81,49 @@ class ScoresTest(ScreensTestCase):
         self.assertEqual(scores.top_scores(), [])
 
 
+class HallOfFameTest(ScreensTestCase):
+    def setUp(self):
+        super().setUp()
+        scores.save_score("EAS", 10, 0, 0, 0, difficulty="Easy")
+        scores.save_score("HAR", 30, 0, 0, 0, difficulty="Hard")
+        scores.save_score("HA2", 20, 0, 0, 0, difficulty="Hard")
+
+    def _visit(self, *keys):
+        screen = self.game.screens["Hall of fame"]
+        for key in keys:
+            self.press(key)
+        self.press(pg.K_ESCAPE)
+        asyncio.run(screen.run())
+        return screen
+
+    def test_shows_every_score_by_default(self):
+        self.assertEqual([e[0] for e in self._visit().top], ["HAR", "HA2", "EAS"])
+
+    def test_keys_filter_by_difficulty_and_a_shows_all(self):
+        self.assertEqual([e[0] for e in self._visit(pg.K_h).top], ["HAR", "HA2"])
+        self.assertEqual([e[0] for e in self._visit(pg.K_e).top], ["EAS"])
+        self.assertEqual(self._visit(pg.K_x).top, [])
+        self.assertEqual(len(self._visit(pg.K_h, pg.K_a).top), 3)
+
+    def test_filter_is_reset_on_each_visit(self):
+        self._visit(pg.K_h)
+        self.assertEqual(len(self._visit().top), 3)
+
+    def test_tap_on_a_filter_acts_like_its_key(self):
+        screen = self.game.screens["Hall of fame"]
+        _, key, _, rect = screen.filter_texts[3]  # Hard
+        pg.event.clear()
+        screen.on_click(rect.center)
+        posted = [e for e in pg.event.get() if e.type == pg.KEYDOWN]
+        self.assertEqual([e.key for e in posted], [pg.K_h])
+
+    def test_screen_draws_with_and_without_details(self):
+        scores.save_score("OLD", 5, 0, 0, 0)  # sense dificultat
+        self.stop_after(3)
+        with self.assertRaises(_Enough):
+            asyncio.run(self.game.screens["Hall of fame"].run())
+
+
 class MenuScreensTest(ScreensTestCase):
     def test_every_screen_draws_frames(self):
         scores.save_score("AAA", 100, 1, 2, 3)
@@ -117,6 +160,7 @@ class MenuScreensTest(ScreensTestCase):
         self.press(pg.K_ESCAPE)
         asyncio.run(self.game.screens["Score"].run())
         self.assertEqual(scores.top_scores(), [("ABC", 1234)])
+        self.assertEqual(scores.top_entries()[0][2:4], (self.game.state.difficulty, 0))
 
     def test_hall_of_fame_clears_with_delete(self):
         scores.save_score("A", 10, 0, 0, 0)
@@ -448,16 +492,51 @@ class TouchTest(ScreensTestCase):
         self.assertEqual(self.game.state.name, "ABC")
         self.assertEqual(self.game.status, "Score")
 
-    def test_ship_follows_the_finger_and_buttons_work(self):
+    def test_ship_moves_like_the_finger_even_far_from_it(self):
         screen = self.game.screens["Game"]
+        frame = {"n": 0}
         pg.mouse.get_pressed = lambda *a, **k: (True, False, False)
-        pg.mouse.get_pos = lambda: (300, 600)
+        # El dit comença a baix a l'esquerra (lluny de la nau, que és a dalt) i baixa 120 px.
+        pg.mouse.get_pos = lambda: (100, 600 + min(frame["n"], 120))
         self.addCleanup(setattr, pg.mouse, "get_pressed", pg.mouse.get_pressed)
         self.game.touch_mode = True
-        self.stop_after(30)
+        real_flip = pg.display.flip
+        start = {}
+
+        def flip():
+            frame["n"] += 1
+            start.setdefault("y", screen.ship.rect.centery)
+            if frame["n"] >= 150:
+                raise _Enough
+            real_flip()
+
+        pg.display.flip = flip
         with self.assertRaises(_Enough):
             asyncio.run(screen.run())
-        self.assertGreater(screen.ship.rect.centery, 400)
+        # La nau no salta al dit (y=600): només es mou aprox. 120 * guany cap avall.
+        moved = screen.ship.rect.centery - start["y"]
+        self.assertGreater(moved, 100)
+        self.assertLess(screen.ship.rect.centery, 600)
+
+    def test_releasing_the_finger_sets_a_new_origin(self):
+        screen = self.game.screens["Game"]
+        pg.mouse.get_pressed = lambda *a, **k: (False, False, False)
+        self.addCleanup(setattr, pg.mouse, "get_pressed", pg.mouse.get_pressed)
+        real_flip = pg.display.flip
+        frame = {"n": 0}
+
+        def flip():
+            frame["n"] += 1
+            if frame["n"] == 1:
+                screen.touch_origin = (500, 300)  # com si el dit hagués estat a la pantalla
+            if frame["n"] >= 3:
+                raise _Enough
+            real_flip()
+
+        pg.display.flip = flip
+        with self.assertRaises(_Enough):
+            asyncio.run(screen.run())
+        self.assertIsNone(screen.touch_origin)
 
     def test_pause_and_exit_buttons(self):
         screen = self.game.screens["Game"]

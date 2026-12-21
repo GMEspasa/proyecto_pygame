@@ -59,3 +59,8 @@ ENDLESS_RAMP_FRAMES = 1800
 ENDLESS_MAX_RAMP = 4
 # Fotogrames que es veu l'explosió abans de passar a escriure el nom, sense vides.
 ENDLESS_DEATH_FRAMES = 120
+
+# Control tàctil relatiu: la nau es mou el que es mou el dit (per aquest factor), vingui d'on vingui.
+TOUCH_GAIN = 1.5
+# Buffer de so al navegador: més gran evita els cruixits si un fotograma triga massa (més latència).
+WEB_AUDIO_BUFFER = 4096

@@ -24,6 +24,14 @@ jobs:
           python-version: "3.12"
       # pygbag converteix els .wav a .ogg amb ffmpeg i falla si no hi és.
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      # Només per a la versió web: sons en mono i a 22,05 kHz. Ocupen 4 vegades menys memòria al
+      # mòbil i costen menys de barrejar (menys cruixits). Els fitxers de l'escriptori no es toquen.
+      - name: Alleugereix els sons del build web
+        run: |
+          for f in resources/sounds/*.wav; do
+            ffmpeg -y -loglevel error -i "$f" -ac 1 -ar 22050 -c:a pcm_s16le "$f.tmp.wav"
+            mv "$f.tmp.wav" "$f"
+          done
       - run: pip install pygbag
       # Compila el joc a WebAssembly; el resultat queda a build/web.
       - run: python -m pygbag --build .

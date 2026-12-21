@@ -3,7 +3,7 @@ import pygame as pg
 
 from assets import load_image, load_sound
 from config import BLACK, COLOR_SCORE, COLOR_SCORE2, COLOR_START, VOLUME
-from scores import clear_scores, save_score, top_scores
+from scores import clear_scores, save_score, top_entries
 from screens.base import Screen
 
 ACCEPTED_KEYS = "ABCDEFGHIJKLMNÑOPQRSTUVWXYZ0123456789"
@@ -27,9 +27,10 @@ class GameOverScreen(Screen):
         pg.mixer.set_num_channels(1)
 
     def update(self):
-        # Es torna a demanar a cada fotograma: si el so acaba, es repeteix (com a l'original).
-        self.sound.play(0)
-        self.sound.set_volume(VOLUME)
+        # Si el so acaba, es repeteix (com a l'original); no es torna a demanar mentre sona.
+        if not pg.mixer.get_busy():
+            self.sound.play(0)
+            self.sound.set_volume(VOLUME)
 
     def leave(self):
         pg.mixer.stop()
@@ -118,8 +119,11 @@ class RankingScreen(Screen):
         super().__init__(game)
         self.cups = [load_image("images/cup{}.png".format(i)) for i in (1, 2, 3)]
 
+    # Dificultat per la qual es filtra el rànquing; `None` mostra totes.
+    difficulty_filter = None
+
     def enter(self):
-        self.top = top_scores()
+        self.top = top_entries(difficulty=self.difficulty_filter)
 
     def draw_ranking(self, extra=()):
         game = self.game
@@ -131,9 +135,15 @@ class RankingScreen(Screen):
         ])
 
     def draw_top(self):
-        for i, (name, total) in enumerate(self.top):
-            self.game.draw_text("Player: {} | Score: {}".format(name, total),
-                                450, 300 + 100 * i, COLOR_SCORE2)
+        game = self.game
+        for i, (name, total, difficulty, endless, date) in enumerate(self.top):
+            game.draw_text("Player: {} | Score: {}".format(name, total),
+                           450, 300 + 100 * i, COLOR_SCORE2)
+            # Dificultat, mode i data (les puntuacions antigues no en tenen).
+            details = [text for text in (difficulty, "Endless" if endless else None, date) if text]
+            if details:
+                game.screen.blit(game.font_mini.render(" | ".join(details), True, COLOR_START),
+                                 (450, 345 + 100 * i))
 
 
 class ScoreScreen(RankingScreen):
@@ -145,7 +155,8 @@ class ScoreScreen(RankingScreen):
         state = self.game.state
         self.sound.set_volume(VOLUME)
         self.sound.play(0)
-        save_score(state.name, state.all_score, *state.level_scores)
+        save_score(state.name, state.all_score, *state.level_scores,
+                   difficulty=state.difficulty, endless=state.endless)
         super().enter()
 
     def leave(self):
@@ -159,18 +170,52 @@ class ScoreScreen(RankingScreen):
         self.draw_top()
 
 
+# Tecla, dificultat (`None` = totes) i text de cada filtre del Hall of Fame.
+FILTERS = [
+    (pg.K_a, None, "<A> All"),
+    (pg.K_e, "Easy", "<E> Easy"),
+    (pg.K_n, "Normal", "<N> Normal"),
+    (pg.K_h, "Hard", "<H> Hard"),
+    (pg.K_x, "Xtrem", "<X> Xtrem"),
+]
+
+
 class HallOfFameScreen(RankingScreen):
     def __init__(self, game):
         super().__init__(game)
         self.title = game.font_big.render("Hall of Fame", True, COLOR_SCORE)
+        # Els filtres es dibuixen en una fila; el rectangle serveix també per al tàctil.
+        self.filter_texts = []
+        x = 300
+        for key, difficulty, text in FILTERS:
+            label = game.font_mini.render(text, True, COLOR_START)
+            self.filter_texts.append((label, key, difficulty, label.get_rect(topleft=(x, 215))))
+            x += label.get_width() + 40
+
+    def enter(self):
+        # Cada vegada que s'entra es veuen totes les puntuacions.
+        self.difficulty_filter = None
+        super().enter()
+
+    def hotspots(self):
+        return super().hotspots() + [(rect.inflate(20, 30), key, "")
+                                     for _, key, _, rect in self.filter_texts]
 
     def on_key(self, event):
         super().on_key(event)
         if event.key == pg.K_DELETE:
             clear_scores()
             self.finish()
+        for key, difficulty, _ in FILTERS:
+            if event.key == key:
+                self.difficulty_filter = difficulty
+                self.top = top_entries(difficulty=difficulty)
 
     def draw(self):
         game = self.game
         self.draw_ranking([(self.title, (500, 150)), (game.delete_text, (1100, 680))])
+        for label, _, difficulty, rect in self.filter_texts:
+            game.screen.blit(label, rect)
+            if difficulty == self.difficulty_filter:
+                pg.draw.line(game.screen, COLOR_SCORE, rect.bottomleft, rect.bottomright, 2)
         self.draw_top()

@@ -25,6 +25,35 @@ class ScoresDatabaseTest(unittest.TestCase):
     def test_empty_database_has_no_scores(self):
         self.assertEqual(scores.top_scores(), [])
 
+    def test_saves_difficulty_mode_and_date(self):
+        self.assertTrue(scores.save_score("Ana", 5, 0, 0, 0, difficulty="Hard", endless=True,
+                                          date="2026-12-21"))
+        self.assertEqual(scores.top_entries(), [("Ana", 5, "Hard", 1, "2026-12-21")])
+
+    def test_date_is_today_by_default(self):
+        import datetime
+        scores.save_score("Ana", 5, 0, 0, 0)
+        self.assertEqual(scores.top_entries()[0][4], datetime.date.today().isoformat())
+
+    def test_filter_by_difficulty(self):
+        scores.save_score("A", 10, 0, 0, 0, difficulty="Easy")
+        scores.save_score("B", 30, 0, 0, 0, difficulty="Hard")
+        scores.save_score("C", 20, 0, 0, 0, difficulty="Hard")
+        self.assertEqual([e[0] for e in scores.top_entries()], ["B", "C", "A"])
+        self.assertEqual([e[0] for e in scores.top_entries(difficulty="Hard")], ["B", "C"])
+        self.assertEqual(scores.top_entries(difficulty="Xtrem"), [])
+
+    def test_old_database_is_migrated_without_losing_scores(self):
+        # Base creada abans d'afegir la dificultat, la data i el mode.
+        with sqlite3.connect(paths.DB_PATH) as conn:
+            conn.execute('CREATE TABLE "score" ("id" INTEGER UNIQUE, "name" TEXT NOT NULL, '
+                         '"Total" INTEGER, "score1" INTEGER, "score2" INTEGER, "score3" INTEGER, '
+                         'PRIMARY KEY("id" AUTOINCREMENT))')
+            conn.execute("INSERT INTO score (name, Total, score1, score2, score3) VALUES ('OLD', 99, 1, 2, 3)")
+        self.assertEqual(scores.top_entries(), [("OLD", 99, None, 0, None)])
+        self.assertTrue(scores.save_score("NEW", 100, 0, 0, 0, difficulty="Easy"))
+        self.assertEqual([e[0] for e in scores.top_entries()], ["NEW", "OLD"])
+
     def test_saves_every_field(self):
         self.assertTrue(scores.save_score("Ana", 60, 10, 20, 30))
         with sqlite3.connect(paths.DB_PATH) as conn:
