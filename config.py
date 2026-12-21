@@ -52,3 +52,10 @@ SHAKE_AMPLITUDE = 8
 TOUCH_PAUSE_RECT = (1200, 655, 60, 50)
 TOUCH_EXIT_RECT = (1130, 655, 60, 50)
 TOUCH_MAX_SPEED = 12
+
+# Mode infinit: cada tants fotogrames la cadència d'enemics creix una vegada la velocitat inicial,
+# fins a un màxim (multiplicador), i l'enemic especial canvia com si s'avancés de nivell.
+ENDLESS_RAMP_FRAMES = 1800
+ENDLESS_MAX_RAMP = 4
+# Fotogrames que es veu l'explosió abans de passar a escriure el nom, sense vides.
+ENDLESS_DEATH_FRAMES = 120

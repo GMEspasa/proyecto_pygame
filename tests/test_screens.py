@@ -341,6 +341,78 @@ class PlayTest(ScreensTestCase):
             self.assertTrue(0 <= x < 1280 and 0 <= y < 720)
 
 
+class EndlessTest(ScreensTestCase):
+    def setUp(self):
+        super().setUp()
+        self.game.state.endless = True
+
+    def test_start_menu_sets_the_mode(self):
+        screen = self.game.screens["Start"]
+        self.press(pg.K_m)
+        asyncio.run(screen.run())
+        self.assertTrue(self.game.state.endless)
+        self.assertEqual(self.game.status, "Difficulty")
+        self.press(pg.K_SPACE)
+        asyncio.run(screen.run())
+        self.assertFalse(self.game.state.endless)
+
+    def test_level_never_ends_and_keeps_scoring(self):
+        screen = self.game.screens["Game"]
+        state = self.game.state
+        play_module.WIN_SCORE_PER_LEVEL = {60: 3}  # al mode normal s'acabaria al tercer fotograma
+        self.addCleanup(setattr, play_module, "WIN_SCORE_PER_LEVEL", {30: 1000, 60: 2000, 120: 4000})
+        self.stop_after(30)
+        with self.assertRaises(_Enough):
+            asyncio.run(screen.run())
+        self.assertEqual(state.level, 1)
+        self.assertEqual(state.win_score, -1)
+        self.assertGreater(state.all_score, 20)
+        self.assertEqual(state.all_score, state.endless_score)  # sense bonificacions de nivell
+
+    def test_spawn_rate_grows_with_time_up_to_a_limit(self):
+        screen = self.game.screens["Game"]
+        screen.spawn_step = 1.0
+        steps = []
+        for score_time in (0, play_module.ENDLESS_RAMP_FRAMES, 100 * play_module.ENDLESS_RAMP_FRAMES):
+            screen.score_time = score_time
+            steps.append(screen.current_spawn_step())
+        self.assertEqual(steps, [1.0, 2.0, play_module.ENDLESS_MAX_RAMP])
+
+    def test_normal_mode_keeps_a_constant_spawn_rate(self):
+        screen = self.game.screens["Game"]
+        self.game.state.endless = False
+        screen.spawn_step = 0.5
+        screen.score_time = 5000
+        self.assertEqual(screen.current_spawn_step(), 0.5)
+
+    def test_score_is_kept_after_a_hit_and_game_ends_without_lives(self):
+        screen = self.game.screens["Game"]
+        state = self.game.state
+        state.level = 4
+        state.lives = 1  # es reinicia a 3 en començar una partida nova
+        hits = {"n": 0}
+        orig = screen.update_play
+
+        def update_play():
+            if state.collision_count == 0 and hits["n"] < 2 and screen.score_time > 10:
+                hits["n"] += 1
+                state.lives = 1 if hits["n"] == 2 else state.lives
+                enemy = play_module.Enemy()
+                enemy.rect.center = screen.ship.rect.center
+                screen.enemies.add(enemy)
+            return orig()
+
+        screen.update_play = update_play
+        pg.key.get_pressed = lambda: _Keys(pg.K_r)  # reinicia després del primer impacte
+        asyncio.run(screen.run())  # primer impacte: queden vides, es reinicia
+        self.assertEqual(self.game.status, "Game")
+        kept = state.endless_score
+        self.assertGreater(kept, 10)
+        asyncio.run(screen.run())  # el segon nivell continua amb la puntuació
+        self.assertGreaterEqual(state.endless_score, kept)
+        self.assertEqual(self.game.status, "End")  # sense vides, passa a escriure el nom
+
+
 class TouchTest(ScreensTestCase):
     def click(self, x, y):
         pg.event.post(pg.event.Event(pg.MOUSEBUTTONDOWN, pos=(x, y), button=1))

@@ -19,6 +19,7 @@ class StartScreen(Screen):
         # Opcions: tecla, estat de destinació, text.
         self.options = [
             (pg.K_SPACE, "Difficulty", "<SPACE> - Start game"),
+            (pg.K_m, "Difficulty", "<M> - Endless mode"),
             (pg.K_i, "Info", "<I> - Instructions"),
             (pg.K_c, "Credits", "<C> - Credits"),
             (pg.K_h, "Hall of fame", "<H> - Hall of Fame"),
@@ -38,11 +39,13 @@ class StartScreen(Screen):
     def on_key(self, event):
         for key, status, _ in self.options:
             if event.key == key:
+                # Només <M> inicia el mode infinit; la resta el desactiva.
+                self.game.state.endless = key == pg.K_m
                 self.finish(status)
 
     def hotspots(self):
-        # Cada línia del menú ocupa 40 px d'alçada, com al dibuix.
-        return [(pg.Rect(480, self.y + 550 + 40 * i, 420, 40), key, "")
+        # Cada línia del menú ocupa 36 px d'alçada, com al dibuix.
+        return [(pg.Rect(480, self.y + 540 + 36 * i, 420, 36), key, "")
                 for i, (key, _, _) in enumerate(self.options)]
 
     def on_timeout(self):
@@ -60,7 +63,7 @@ class StartScreen(Screen):
             (self.game.title_text, (500, 100)),
         ])
         for i, text in enumerate(self.option_texts):
-            screen.blit(text, (480, self.y + 550 + 40 * i))
+            screen.blit(text, (480, self.y + 540 + 36 * i))
 
 
 class DifficultyScreen(Screen):
