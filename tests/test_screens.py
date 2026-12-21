@@ -16,6 +16,7 @@ sys.path.insert(0, ROOT)
 import assets
 import paths
 import scores
+import sprites
 from screens import play as play_module
 
 
@@ -256,6 +257,61 @@ class RobustnessTest(ScreensTestCase):
         pg.key.get_pressed = lambda: _Keys()
         screen.handle_input()
         self.assertEqual(screen.ship.vy, 0)
+
+
+class BonusTest(ScreensTestCase):
+    """Joc bonus de l'astronauta: nivell 3 superat en dificultat Xtrem."""
+
+    def _bonus_screen(self):
+        play_module.WIN_SCORE_PER_LEVEL = {60: 0.15}  # 0,15 x nivell 3 x 2,2 (Xtrem) = 1 punt
+        self.addCleanup(setattr, play_module, "WIN_SCORE_PER_LEVEL", {30: 1000, 60: 2000, 120: 4000})
+        state = self.game.state
+        state.difficulty = "Xtrem"
+        state.level = 3
+        screen = self.game.screens["Game"]
+        self.stop_after(4)
+        with self.assertRaises(_Enough):
+            asyncio.run(screen.run())
+        self.assertTrue(screen.bonus_active)
+        return screen
+
+    def test_astronaut_collects_a_falling_alien_between_spawns(self):
+        screen = self._bonus_screen()
+        alien = sprites.EnemyBonus()
+        alien.rect.center = screen.astronaut.rect.center
+        screen.bonus_enemies.add(alien)
+        screen.spawn_time = 1000  # no n'apareix cap de nou en aquest fotograma
+        before = self.game.state.bonus_score
+        screen.update_bonus()
+        self.assertEqual(self.game.state.bonus_score, before + 10)
+
+    def test_astronaut_moves_in_diagonal(self):
+        screen = self._bonus_screen()
+        screen.handle_input()  # buida la cua i deixa l'estat net
+        pg.key.get_pressed = lambda: _Keys(pg.K_UP, pg.K_RIGHT)
+        screen.handle_input()
+        self.assertEqual((screen.astronaut.vx, screen.astronaut.vy), (0.5, -0.5))
+
+    def test_a_tap_outside_the_continue_text_does_not_end_the_bonus(self):
+        screen = self._bonus_screen()
+        screen.handle_tap((100, 100))
+        self.assertFalse(screen.tap)
+        screen.handle_tap((450, 665))
+        self.assertTrue(screen.tap)
+
+    def test_finger_drag_moves_the_astronaut(self):
+        screen = self._bonus_screen()
+        self.game.touch_mode = True
+        for name in ("get_pressed", "get_pos"):
+            self.addCleanup(setattr, pg.mouse, name, getattr(pg.mouse, name))
+        pg.mouse.get_pressed = lambda *a, **k: (True, False, False)
+        pos = {"now": (300, 300)}
+        pg.mouse.get_pos = lambda: pos["now"]
+        screen.handle_input()
+        pos["now"] = (400, 200)
+        screen.handle_input()
+        self.assertGreater(screen.astronaut.vx, 0)
+        self.assertLess(screen.astronaut.vy, 0)
 
 
 class PlayTest(ScreensTestCase):

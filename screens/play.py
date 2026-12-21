@@ -202,19 +202,49 @@ class PlayScreen:
                 self.ship.vy = 0
         else:
             self.ship.vy = 0
-            if keys[pg.K_UP]:
-                self.astronaut.vy -= 0.5
-            elif keys[pg.K_DOWN]:
-                self.astronaut.vy += 0.5
-            elif keys[pg.K_LEFT]:
-                self.astronaut.vx -= 0.5
-            elif keys[pg.K_RIGHT]:
-                self.astronaut.vx += 0.5
-            elif keys[pg.K_l]:
-                state.angle += 5
-            else:
-                self.astronaut.vy = 0
-                self.astronaut.vx = 0
+            self.move_astronaut(keys)
+
+    @property
+    def bonus_active(self):
+        """Si és el joc bonus de l'astronauta (nivell 3 superat en dificultat Xtrem)."""
+        state = self.game.state
+        return (self.score_time == state.win_score and state.level == 3
+                and state.difficulty == "Xtrem")
+
+    def move_astronaut(self, keys):
+        """Mou l'astronauta amb les fletxes (els dos eixos són independents) o amb el dit."""
+        state = self.game.state
+        astronaut = self.astronaut
+        if self.bonus_active and self.game.touch_mode and pg.mouse.get_pressed()[0]:
+            # Igual que la nau: es mou el que es mou el dit des d'on s'ha posat, en els dos eixos.
+            finger = pg.mouse.get_pos()
+            if self.touch_origin is None:
+                self.touch_origin = (finger, astronaut.rect.center)
+            (start_x, start_y), (astro_x, astro_y) = self.touch_origin
+            target = (astro_x + TOUCH_GAIN * (finger[0] - start_x),
+                      astro_y + TOUCH_GAIN * (finger[1] - start_y))
+            # `Astronaut.update` mou el rectangle dues vegades per fotograma: aquí la meitat.
+            limit = TOUCH_MAX_SPEED // 2
+            astronaut.vx = max(-limit, min(limit, int(target[0] - astronaut.rect.centerx) // 6))
+            astronaut.vy = max(-limit, min(limit, int(target[1] - astronaut.rect.centery) // 6))
+            return
+        # Acceleració de mig punt per fotograma, com a l'original, però cada eix per separat
+        # (abans amb dues tecles només es mirava una i no es podia anar en diagonal).
+        self.touch_origin = None
+        if keys[pg.K_UP]:
+            astronaut.vy -= 0.5
+        elif keys[pg.K_DOWN]:
+            astronaut.vy += 0.5
+        else:
+            astronaut.vy = 0
+        if keys[pg.K_LEFT]:
+            astronaut.vx -= 0.5
+        elif keys[pg.K_RIGHT]:
+            astronaut.vx += 0.5
+        else:
+            astronaut.vx = 0
+        if keys[pg.K_l]:
+            state.angle += 5
 
     def handle_tap(self, pos):
         """Un toc: botons de pausa i sortir, o bé "continua" / "reinicia" segons l'estat."""
@@ -225,6 +255,9 @@ class PlayScreen:
             self.toggle_pause()
         elif buttons and self.exit_rect.collidepoint(pos):
             self.exit_requested = True
+        elif self.bonus_active and not self.game.next_text.get_rect(topleft=(400, 650)).collidepoint(pos):
+            # Al joc bonus un toc és el principi d'un arrossegament; només "Tap to continue" continua.
+            pass
         else:
             self.tap = True
 
@@ -347,9 +380,9 @@ class PlayScreen:
             self.spawn_time = self.spawn_interval
             self.bonus_enemies.add(EnemyBonus())
             self.all_sprites.add(self.bonus_enemies)
-            # Només es comprova en els fotogrames en què apareix un enemic (com a l'original).
-            for _ in self.astronaut.check_collision(self.bonus_enemies):
-                state.bonus_score += 10
+        # Es comprova a cada fotograma: els extraterrestres que cauen també es poden recollir.
+        for _ in self.astronaut.check_collision(self.bonus_enemies):
+            state.bonus_score += 10
 
     def update_scores(self):
         state = self.game.state
