@@ -2,7 +2,7 @@
 import pygame as pg
 
 from assets import load_image, load_sound
-from config import COLOR_SCORE, COLOR_SCORE2, COLOR_START, VOLUME, BLACK
+from config import BLACK, COLOR_SCORE, COLOR_SCORE2, COLOR_START, VOLUME
 from scores import clear_scores, save_score, top_scores
 from screens.base import Screen
 
@@ -96,7 +96,6 @@ class RankingScreen(Screen):
             *[(cup, (350, 250 + 100 * i)) for i, cup in enumerate(self.cups)],
             *extra,
         ])
-
 
     def draw_top(self):
         for i, (name, total) in enumerate(self.top):
