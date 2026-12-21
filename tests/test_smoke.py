@@ -91,5 +91,18 @@ class PathsTest(unittest.TestCase):
         self.assertEqual(rows, [("A", 5)])
 
 
+class NoAudioTest(unittest.TestCase):
+    def test_starts_without_audio_device(self):
+        """Amb un controlador d'àudio inexistent el joc crea `Game` igualment."""
+        code = (
+            "import asyncio, main, pygame as pg\n"
+            "pg.init(); main.ensure_audio(); main.Game()\n"
+            "assert pg.mixer.get_init()\n"
+        )
+        env = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="no-existeix")
+        result = subprocess.run([sys.executable, "-c", code], cwd=ROOT, env=env, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

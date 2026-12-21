@@ -1,4 +1,6 @@
 import asyncio
+import logging
+import os
 import sys
 
 import pygame as pg
@@ -100,10 +102,24 @@ class Game:
         sys.exit()
 
 
+def ensure_audio():
+    """Deixa el mòdul de so llest; sense dispositiu d'àudio fa servir el controlador mut.
+
+    Així el joc arrenca igual (sense sentir res) en lloc de petar a `Sound(...)`.
+    """
+    if pg.mixer.get_init():
+        return
+    logging.warning("No hi ha dispositiu d'àudio: el joc anirà sense so.")
+    pg.mixer.quit()
+    os.environ["SDL_AUDIODRIVER"] = "dummy"
+    pg.mixer.init()
+
+
 async def main():
     if sys.platform == "emscripten":
         pg.mixer.pre_init(44100, -16, 2, WEB_AUDIO_BUFFER)
     pg.init()
+    ensure_audio()
     game = Game()
     await game.main_loop()
     game.quit()
