@@ -19,6 +19,9 @@ BACKGROUND_WIDTH = 2560
 
 
 class PlayScreen:
+    # Valor de partida perquè es pugui consultar abans del primer `run`.
+    score_time = 1
+
     def __init__(self, game):
         self.game = game
         self.lives_image = load_image("images/lives.png")
