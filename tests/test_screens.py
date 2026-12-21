@@ -162,11 +162,31 @@ class MenuScreensTest(ScreensTestCase):
         self.assertEqual(scores.top_scores(), [("ABC", 1234)])
         self.assertEqual(scores.top_entries()[0][2:4], (self.game.state.difficulty, 0))
 
-    def test_hall_of_fame_clears_with_delete(self):
+    def test_hall_of_fame_clears_with_delete_and_confirmation(self):
         scores.save_score("A", 10, 0, 0, 0)
         self.press(pg.K_DELETE)
+        self.press(pg.K_y)
         asyncio.run(self.game.screens["Hall of fame"].run())
         self.assertEqual(scores.top_scores(), [])
+
+    def test_hall_of_fame_delete_without_confirmation_keeps_scores(self):
+        scores.save_score("A", 10, 0, 0, 0)
+        screen = self.game.screens["Hall of fame"]
+        # Delete + una altra tecla cancel·la, i ESC només surt després.
+        for key in (pg.K_DELETE, pg.K_n, pg.K_DELETE, pg.K_ESCAPE, pg.K_ESCAPE):
+            self.press(key)
+        asyncio.run(screen.run())
+        self.assertEqual(scores.top_scores(), [("A", 10)])
+
+    def test_hall_of_fame_warns_when_database_fails(self):
+        screen = self.game.screens["Hall of fame"]
+        os.makedirs(paths.DB_PATH)
+        for key in (pg.K_DELETE, pg.K_y):
+            self.press(key)
+        self.stop_after(3)
+        with self.assertLogs("scores", "WARNING"), self.assertRaises(_Enough):
+            asyncio.run(screen.run())
+        self.assertTrue(screen.delete_failed)
 
 
 class RobustnessTest(ScreensTestCase):
