@@ -6,7 +6,7 @@ Joc d'esquivar asteroides fet amb pygame: pilotes una nau a través de tres nive
 
 ## Com es juga
 
-- Tens 3 vides. Cada impacte contra un enemic en treu una; amb vides que queden, pots reprendre el nivell amb `R`.
+- Tens 3 vides. Cada impacte contra un enemic en treu una; si encara et queden vides, pots reprendre el nivell amb `R`.
 - Cada nivell s'acaba en arribar a la puntuació de victòria: la nau aterra al planeta i amb `ESPAI` passes al nivell següent.
 - Hi ha quatre dificultats (Easy, Normal, Hard, Xtrem). Com més alta, més enemics i més puntuació per guanyar.
 - Al nivell 3 en Xtrem hi ha un joc bonus: un astronauta que has de moure per recollir extraterrestres.
