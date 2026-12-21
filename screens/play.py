@@ -14,6 +14,7 @@ class PlayScreen:
         self.game = game
         self.lives_image = load_image("images/lives.png")
         self.restart_text = game.font.render("<R> - Restart level", True, COLOR_SCORE)
+        self.pause_text = game.font.render("PAUSE - <P> to continue", True, COLOR_SCORE)
         self.level_names = {n: game.font.render(data["name"], True, COLOR_SCORE)
                             for n, data in LEVELS.items()}
         self.level_music = {n: load_sound(data["music"]) for n, data in LEVELS.items()}
@@ -24,6 +25,7 @@ class PlayScreen:
         game = self.game
         state = game.state
         self.score_time = 1
+        self.paused = False
         state.bonus_score = 0
         self.bg_x = 0
 
@@ -44,6 +46,16 @@ class PlayScreen:
         while not finished:
             self.handle_input()
             self.clock.tick_busy_loop(FPS)  # més precís però gasta més CPU
+
+            if self.paused:
+                # En pausa no s'avança res; només es pot reprendre o sortir amb ESC.
+                if pg.key.get_pressed()[pg.K_ESCAPE]:
+                    pg.mixer.stop()
+                    state.collision_count = 0
+                    state.level = 5
+                    finished = True
+                self.render()
+                continue
 
             if self.score_time != state.win_score:
                 if self.update_play():
@@ -103,11 +115,16 @@ class PlayScreen:
         self.spawn_step = data["spawn_speed"] * self.multiplier
 
     def handle_input(self):
-        """Només es mira l'estat del teclat; els esdeveniments serveixen per tancar la finestra."""
+        """Es mira l'estat del teclat; els esdeveniments serveixen per tancar la finestra i per la pausa."""
         state = self.game.state
-        if pg.event.get(pg.QUIT):
+        events = pg.event.get()
+        if any(event.type == pg.QUIT for event in events):
             self.game.quit()
-        pg.event.clear()
+        for event in events:
+            if event.type == pg.KEYDOWN and event.key == pg.K_p:
+                self.toggle_pause()
+        if self.paused:
+            return
 
         keys = pg.key.get_pressed()
         if self.score_time != state.win_score:
@@ -134,6 +151,14 @@ class PlayScreen:
             else:
                 self.astronaut.vy = 0
                 self.astronaut.vx = 0
+
+    def toggle_pause(self):
+        """Posa o treu la pausa; els sons s'aturen i es reprenen on eren."""
+        self.paused = not self.paused
+        if self.paused:
+            pg.mixer.pause()
+        else:
+            pg.mixer.unpause()
 
     def update_play(self):
         """Partida en marxa: enemics, col·lisions, puntuació i fons.
@@ -232,5 +257,7 @@ class PlayScreen:
                 screen.blit(bonus, (150, 60))
         if state.collision_count > 0 and state.lives >= 1:
             screen.blit(self.restart_text, (500, 500))
+        if self.paused:
+            screen.blit(self.pause_text, (440, 330))
 
         pg.display.flip()

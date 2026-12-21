@@ -224,6 +224,33 @@ class PlayTest(ScreensTestCase):
         self.assertEqual(state.level_scores[1:], [0, 0])
         self.assertLess(state.all_score, 1000)
 
+    def test_pause_freezes_the_game_and_resumes(self):
+        screen = self.game.screens["Game"]
+        self.stop_after(6)
+        self.press(pg.K_p)
+        with self.assertRaises(_Enough):
+            screen.run()
+        self.assertTrue(screen.paused)
+        self.assertEqual(screen.score_time, 1)  # la puntuació no avança en pausa
+        self.assertEqual(len(screen.enemies), 0)
+
+    def test_second_p_resumes(self):
+        screen = self.game.screens["Game"]
+        self.stop_after(3)
+        self.press(pg.K_p)
+        self.press(pg.K_p)
+        with self.assertRaises(_Enough):
+            screen.run()
+        self.assertFalse(screen.paused)
+        self.assertGreater(screen.score_time, 1)
+
+    def test_escape_works_while_paused(self):
+        screen = self.game.screens["Game"]
+        self.press(pg.K_p)
+        pg.key.get_pressed = lambda: _Keys(pg.K_ESCAPE)
+        screen.run()
+        self.assertEqual(self.game.status, "Game over")
+
 
 if __name__ == "__main__":
     unittest.main()
