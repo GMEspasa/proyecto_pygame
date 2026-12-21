@@ -64,3 +64,6 @@ ENDLESS_DEATH_FRAMES = 120
 TOUCH_GAIN = 1.5
 # Buffer de so al navegador: més gran evita els cruixits si un fotograma triga massa (més latència).
 WEB_AUDIO_BUFFER = 4096
+# Consulta CSS que activa els controls tàctils de la pàgina web (mòbil en vertical); ha de ser
+# la mateixa que `web/touch_controls.html`.
+WEB_CONTROLS_QUERY = "(pointer: coarse) and (orientation: portrait)"

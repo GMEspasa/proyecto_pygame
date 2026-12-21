@@ -158,9 +158,7 @@ class PlayScreen:
         if any(event.type == pg.QUIT for event in events):
             self.game.quit()
         self.tap = False
-        self.game.update_orientation()
-        if self.game.portrait and not self.paused:
-            self.toggle_pause()  # en vertical no es juga: s'atura fins que es giri el mòbil
+        self.game.update_page_controls()
         if not pg.mouse.get_pressed()[0]:
             self.touch_origin = None  # el proper toc fixa un origen nou
         for event in events:
@@ -211,9 +209,11 @@ class PlayScreen:
     def handle_tap(self, pos):
         """Un toc: botons de pausa i sortir, o bé "continua" / "reinicia" segons l'estat."""
         self.game.touch_mode = True
-        if self.pause_rect.collidepoint(pos):
+        # Amb els controls a la pàgina, els botons del joc no es veuen i no han de respondre.
+        buttons = not self.game.page_controls
+        if buttons and self.pause_rect.collidepoint(pos):
             self.toggle_pause()
-        elif self.exit_rect.collidepoint(pos):
+        elif buttons and self.exit_rect.collidepoint(pos):
             self.exit_requested = True
         else:
             self.tap = True
@@ -394,7 +394,7 @@ class PlayScreen:
                 screen.blit(bonus, (150, 60))
         if state.collision_count > 0 and state.lives >= 1:
             screen.blit(self.restart_text, (500, 500))
-        if game.touch_mode:
+        if game.touch_mode and not game.page_controls:
             screen.blit(self.pause_button, self.pause_button.get_rect(center=self.pause_rect.center))
             screen.blit(self.exit_button, self.exit_button.get_rect(center=self.exit_rect.center))
         if self.paused:
@@ -406,5 +406,4 @@ class PlayScreen:
                       random.randint(-SHAKE_AMPLITUDE, SHAKE_AMPLITUDE))
             screen.blit(screen.copy(), offset)
 
-        game.draw_rotate_hint()
         pg.display.flip()

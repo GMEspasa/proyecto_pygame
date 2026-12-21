@@ -4,7 +4,7 @@ import sys
 import pygame as pg
 
 from assets import load_font, load_image
-from config import BLACK, COLOR_SCORE, COLOR_START, LEVELS, SCREEN_SIZE, WEB_AUDIO_BUFFER
+from config import BLACK, COLOR_SCORE, COLOR_START, LEVELS, SCREEN_SIZE, WEB_AUDIO_BUFFER, WEB_CONTROLS_QUERY
 from screens.end import GameOverScreen, HallOfFameScreen, NameInputScreen, ScoreScreen
 from screens.menus import CreditsScreen, DifficultyScreen, InfoScreen, StartScreen
 from screens.play import PlayScreen
@@ -20,8 +20,9 @@ class Game:
         self.state = GameState()
         # Es posa a `True` en el primer toc o clic: llavors es mostren els botons tàctils.
         self.touch_mode = False
-        # Al navegador del mòbil en vertical el joc es veu petit: es demana de girar-lo.
-        self.portrait = False
+        # Al navegador del mòbil en vertical, la pàgina mostra el joc a dalt i els controls (joystick,
+        # pausa i sortir) a la zona de sota; llavors no cal el text "Press <ESC>" ni els botons del joc.
+        self.page_controls = False
         self._orientation_frames = 0
         self.status = "Start"
 
@@ -35,13 +36,11 @@ class Game:
 
         # Textos compartits per diverses pantalles.
         self.title_text = self.font_big.render("The SpaceX", True, COLOR_SCORE)
-        self.escape_text = self.font.render("Press <ESC> for exit", True, COLOR_SCORE)
+        self._escape_text = self.font.render("Press <ESC> for exit", True, COLOR_SCORE)
+        self._no_text = pg.Surface((0, 0))
         self.next_text = self.font.render("Press <SPACE> for continue", True, COLOR_SCORE)
         self.score_label = self.font.render("Score:", True, COLOR_SCORE)
-        self.escape_rect = self.escape_text.get_rect(topleft=(900, 20))
-        # Lletra grossa: en vertical el joc es redueix a l'amplada del mòbil.
-        self.rotate_texts = [load_font(90).render("Please rotate your phone", True, COLOR_SCORE),
-                             load_font(56).render("The game is played in landscape", True, COLOR_START)]
+        self._escape_rect = self._escape_text.get_rect(topleft=(900, 20))
         self.delete_text = self.font_mini.render("<SUPR> - Delete", True, COLOR_START)
 
         # Cada estat té la seva pantalla; el nom és el valor de `self.status`.
@@ -60,29 +59,30 @@ class Game:
     def draw_text(self, text, x, y, color):
         self.screen.blit(self.font.render(str(text), True, color), (x, y))
 
-    def read_portrait(self):
-        """Si la finestra del navegador és més alta que ampla; a l'escriptori sempre és fals."""
+    @property
+    def escape_text(self):
+        """El text de sortir, que no té sentit quan els controls són a la pàgina."""
+        return self._no_text if self.page_controls else self._escape_text
+
+    @property
+    def escape_rect(self):
+        return pg.Rect(self._escape_rect.topleft, (0, 0)) if self.page_controls else self._escape_rect
+
+    def read_page_controls(self):
+        """Si la pàgina mostra els controls tàctils; a l'escriptori sempre és fals.
+
+        La consulta és la mateixa que fa servir el CSS de `web/touch_controls.html`.
+        """
         if sys.platform != "emscripten":
             return False
         import platform  # al navegador `platform.window` és el `window` de JavaScript
-        window = platform.window
-        return window.innerHeight > window.innerWidth
+        return bool(platform.window.matchMedia(WEB_CONTROLS_QUERY).matches)
 
-    def update_orientation(self):
-        """Es mira l'orientació cada mig segon, no a cada fotograma."""
+    def update_page_controls(self):
+        """Es mira cada mig segon, no a cada fotograma."""
         self._orientation_frames += 1
         if self._orientation_frames % 30 == 1:
-            self.portrait = self.read_portrait()
-
-    def draw_rotate_hint(self):
-        """En vertical tapa la pantalla amb l'avís de girar el mòbil."""
-        if not self.portrait:
-            return
-        self.screen.fill(BLACK)
-        y = SCREEN_SIZE[1] // 2 - 100
-        for text in self.rotate_texts:
-            self.screen.blit(text, text.get_rect(centerx=SCREEN_SIZE[0] // 2, y=y))
-            y += 130
+            self.page_controls = self.read_page_controls()
 
     async def main_loop(self):
         while True:
