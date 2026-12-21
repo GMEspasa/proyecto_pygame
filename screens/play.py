@@ -23,6 +23,8 @@ class PlayScreen:
         self.game = game
         self.lives_image = load_image("images/lives.png")
         self.restart_text = game.font.render("<R> - Restart level", True, COLOR_SCORE)
+        self.restart_text_touch = game.font.render("Tap to restart level", True, COLOR_SCORE)
+        self.next_text_touch = game.font.render("Tap to continue", True, COLOR_SCORE)
         self.pause_text = game.font.render("PAUSE - <P> to continue", True, COLOR_SCORE)
         self.pause_text_touch = game.font.render("PAUSE - tap II to continue", True, COLOR_SCORE)
         self.pause_rect = pg.Rect(TOUCH_PAUSE_RECT)
@@ -396,12 +398,12 @@ class PlayScreen:
             screen.blit(self.level_names[level], (550, 20))
 
         if won:
-            screen.blit(game.next_text, (400, 650))
+            screen.blit(self.next_text_touch if game.touch_mode else game.next_text, (400, 650))
             if level == 3 and state.difficulty == "Xtrem":
                 bonus = game.font.render(str(state.bonus_score), True, COLOR_SCORE)
                 screen.blit(bonus, (150, 60))
         if state.collision_count > 0 and state.lives >= 1:
-            screen.blit(self.restart_text, (500, 500))
+            screen.blit(self.restart_text_touch if game.touch_mode else self.restart_text, (500, 500))
         if game.touch_mode and not game.page_controls:
             screen.blit(self.pause_button, self.pause_button.get_rect(center=self.pause_rect.center))
             screen.blit(self.exit_button, self.exit_button.get_rect(center=self.exit_rect.center))

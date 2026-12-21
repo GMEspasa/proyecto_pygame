@@ -1,4 +1,4 @@
-<!-- Controls tàctils de la pàgina web: joystick, pausa i sortir. S'afegeixen a `build/web/index.html`
+<!-- Controls tàctils de la pàgina web: joystick, continua, pausa i sortir. S'afegeixen a `build/web/index.html`
      amb `inject_controls.py`. Només es veuen al mòbil (punter tàctil) en vertical: el joc queda a dalt
      i els controls a sota. La consulta ha de ser la mateixa que `WEB_CONTROLS_QUERY` de `config.py`. -->
 <style>
@@ -75,12 +75,14 @@
     .tc-button.pressed { background: #35354a; }
     #tc-pause { color: #ffcc00; }
     #tc-exit { color: #ff5050; }
+    #tc-next { color: #33dd77; }
   }
 </style>
 
 <div id="touch-controls">
   <div id="tc-stick"><div id="tc-knob"></div></div>
   <div id="tc-buttons">
+    <div class="tc-button" id="tc-next" role="button" aria-label="Continue">&#9654;</div>
     <div class="tc-button" id="tc-pause" role="button" aria-label="Pause">II</div>
     <div class="tc-button" id="tc-exit" role="button" aria-label="Exit">X</div>
   </div>
@@ -97,6 +99,8 @@
     right: [["ArrowRight", "ArrowRight", 39]],
     pause: [["p", "KeyP", 80]],
     exit: [["Escape", "Escape", 27]],
+    // Continua: Espai passa de nivell i R reinicia el nivell després d'un impacte.
+    next: [[" ", "Space", 32], ["r", "KeyR", 82]],
   };
   const held = new Set();
 
@@ -170,6 +174,7 @@
   }
   tapButton("tc-pause", "pause");
   tapButton("tc-exit", "exit");
+  tapButton("tc-next", "next");
 
   document.getElementById("touch-controls").addEventListener("contextmenu", (e) => e.preventDefault());
 })();
