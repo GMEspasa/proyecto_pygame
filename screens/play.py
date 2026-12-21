@@ -6,19 +6,23 @@ import sys
 
 import pygame as pg
 
+import progress
 from assets import load_image, load_sound
 from config import (COLOR_SCORE, COLOR_SCORE2, DIFFICULTY_MULTIPLIER, FPS, LEVELS,
                     LIVES_BONUS, MAX_LIVES, POWERUP_INTERVAL, SCREEN_SIZE, SPECIAL_ENEMY_CHANCE,
-                    SHAKE_AMPLITUDE, SHAKE_FRAMES, STAR_COUNT,
-                    ENDLESS_DEATH_FRAMES, ENDLESS_MAX_RAMP, ENDLESS_RAMP_FRAMES,
-                    TOUCH_EXIT_RECT, TOUCH_GAIN, TOUCH_MAX_SPEED, STICK_SMOOTHING, TOUCH_PAUSE_RECT, SPAWN_INTERVAL, VOLUME, WIN_SCORE_PER_LEVEL)
+                    SHAKE_FRAMES, STAR_COUNT,
+                    DEATH_FRAMES, ENDLESS_MAX_RAMP, ENDLESS_RAMP_FRAMES,
+                    TOUCH_EXIT_RECT, TOUCH_PAUSE_RECT, SPAWN_INTERVAL, VOLUME, WIN_SCORE_PER_LEVEL)
 from sprites import (Astronaut, ChaserEnemy, CometEnemy, Enemy, EnemyBonus, Planet, PowerUp,
                      SpaceShip, ZigzagEnemy)
+from screens.play_input import PlayInputMixin
+from screens.play_render import BACKGROUND_WIDTH, PlayRenderMixin
 
-BACKGROUND_WIDTH = 2560
 
+class PlayScreen(PlayInputMixin, PlayRenderMixin):
+    # Valor de partida perquè es pugui consultar abans del primer `run`.
+    score_time = 1
 
-class PlayScreen:
     def __init__(self, game):
         self.game = game
         self.lives_image = load_image("images/lives.png")
@@ -119,6 +123,10 @@ class PlayScreen:
             self.render()
             await asyncio.sleep(0)  # cedeix el control al navegador (pygbag)
 
+        if state.level == 4 and not state.endless and state.difficulty in ("Hard", "Xtrem"):
+            # Passar-se el Difícil desbloqueja l'Xtrem per sempre.
+            if not progress.is_xtrem_unlocked() and progress.unlock_xtrem():
+                state.xtrem_just_unlocked = True
         if state.level == 4:
             game.status = "End"
         elif state.level == 5:
@@ -153,88 +161,6 @@ class PlayScreen:
         music.play(-1)
         music.set_volume(VOLUME)
         self.spawn_step = data["spawn_speed"] * self.multiplier
-
-    def handle_input(self):
-        """Es mira l'estat del teclat; els esdeveniments serveixen per tancar la finestra i per la pausa."""
-        state = self.game.state
-        events = pg.event.get()
-        if any(event.type == pg.QUIT for event in events):
-            self.game.quit()
-        self.tap = False
-        self.game.update_page_controls()
-        if not pg.mouse.get_pressed()[0]:
-            self.touch_origin = None  # el proper toc fixa un origen nou
-        for event in events:
-            if event.type == pg.KEYDOWN and event.key == pg.K_p:
-                self.toggle_pause()
-            elif event.type == pg.MOUSEBUTTONDOWN:
-                self.handle_tap(event.pos)
-        if self.paused:
-            return
-
-        keys = pg.key.get_pressed()
-        if self.score_time != state.win_score:
-            if state.collision_count >= 1:
-                self.ship.vy = 0
-            elif self.game.touch_mode and pg.mouse.get_pressed()[0]:
-                # Control relatiu: la nau es mou en vertical el que es mou el dit des d'on s'ha posat,
-                # així el dit pot estar lluny de la nau i no la tapa.
-                finger_y = pg.mouse.get_pos()[1]
-                if self.touch_origin is None:
-                    self.touch_origin = (finger_y, self.ship.rect.centery)
-                finger_start, ship_start = self.touch_origin
-                target = ship_start + TOUCH_GAIN * (finger_y - finger_start)
-                offset = int(target - self.ship.rect.centery) // 3
-                self.ship.vy = max(-TOUCH_MAX_SPEED, min(TOUCH_MAX_SPEED, offset))
-            elif self.game.page_controls:
-                # Joystick de la pàgina: velocitat proporcional (amb corba suau a prop del centre) i
-                # inèrcia, perquè la nau no arrenqui ni freni de cop.
-                stick = self.game.read_stick_y()
-                target = TOUCH_MAX_SPEED * math.copysign(abs(stick) ** 1.5, stick)
-                self.stick_speed += (target - self.stick_speed) * STICK_SMOOTHING
-                self.ship.vy = round(self.stick_speed)
-            elif keys[pg.K_w]:
-                self.touch_origin = None
-                self.ship.vy -= 1
-            elif keys[pg.K_s]:
-                self.ship.vy += 1
-            else:
-                self.ship.vy = 0
-        else:
-            self.ship.vy = 0
-            if keys[pg.K_UP]:
-                self.astronaut.vy -= 0.5
-            elif keys[pg.K_DOWN]:
-                self.astronaut.vy += 0.5
-            elif keys[pg.K_LEFT]:
-                self.astronaut.vx -= 0.5
-            elif keys[pg.K_RIGHT]:
-                self.astronaut.vx += 0.5
-            elif keys[pg.K_l]:
-                state.angle += 5
-            else:
-                self.astronaut.vy = 0
-                self.astronaut.vx = 0
-
-    def handle_tap(self, pos):
-        """Un toc: botons de pausa i sortir, o bé "continua" / "reinicia" segons l'estat."""
-        self.game.touch_mode = True
-        # Amb els controls a la pàgina, els botons del joc no es veuen i no han de respondre.
-        buttons = not self.game.page_controls
-        if buttons and self.pause_rect.collidepoint(pos):
-            self.toggle_pause()
-        elif buttons and self.exit_rect.collidepoint(pos):
-            self.exit_requested = True
-        else:
-            self.tap = True
-
-    def toggle_pause(self):
-        """Posa o treu la pausa; els sons s'aturen i es reprenen on eren."""
-        self.paused = not self.paused
-        if self.paused:
-            pg.mixer.pause()
-        else:
-            pg.mixer.unpause()
 
     def update_play(self):
         """Partida en marxa: enemics, col·lisions, puntuació i fons.
@@ -279,11 +205,11 @@ class PlayScreen:
 
         restart = (state.collision_count > 0 and state.lives >= 1
                    and (pg.key.get_pressed()[pg.K_r] or self.tap))
-        if state.endless and state.collision_count > 0 and state.lives < 1:
-            # Sense vides: es veu l'explosió i es passa a escriure el nom.
+        if state.collision_count > 0 and state.lives < 1:
+            # Sense vides: es veu l'explosió i la partida s'acaba (nom al mode infinit, game over als altres).
             self.death_frames += 1
-            if self.death_frames >= ENDLESS_DEATH_FRAMES:
-                state.level = 4
+            if self.death_frames >= DEATH_FRAMES:
+                state.level = 4 if state.endless else 5
                 restart = True
         self.score_text = self.game.font.render(str(self.score_time), True, COLOR_SCORE)
         return restart
@@ -347,9 +273,9 @@ class PlayScreen:
             self.spawn_time = self.spawn_interval
             self.bonus_enemies.add(EnemyBonus())
             self.all_sprites.add(self.bonus_enemies)
-            # Només es comprova en els fotogrames en què apareix un enemic (com a l'original).
-            for _ in self.astronaut.check_collision(self.bonus_enemies):
-                state.bonus_score += 10
+        # Es comprova a cada fotograma: els extraterrestres que cauen també es poden recollir.
+        for _ in self.astronaut.check_collision(self.bonus_enemies):
+            state.bonus_score += 10
 
     def update_scores(self):
         state = self.game.state
@@ -366,54 +292,3 @@ class PlayScreen:
             else:
                 state.level_scores[level - 1] = score
         state.all_score = sum(state.level_scores) + state.bonus_score
-
-    def render(self):
-        game = self.game
-        state = game.state
-        screen = game.screen
-        level = state.level
-        won = self.score_time == state.win_score
-
-        if level in LEVELS:
-            background = game.backgrounds[level]
-            screen.blit(background, (self.bg_x, 0))
-            screen.blit(background, (self.bg_x + BACKGROUND_WIDTH, 0))
-            for x, y, speed in self.stars:
-                pg.draw.rect(screen, (255, 255, 255), (x, y, speed, speed))
-
-        self.all_sprites.draw(screen)
-        if state.shield and state.collision_count == 0:
-            pg.draw.circle(screen, (180, 220, 255), self.ship.rect.center, 38, 3)
-
-        screen.blit(game.score_label, (10, 20))
-        screen.blit(self.score_text, (150, 20))
-        screen.blit(game.escape_text, (900, 20))
-
-        for i in range(state.lives):
-            screen.blit(self.lives_image, (270 + 70 * i, -10))
-
-        if level in LEVELS:
-            # Es veu la puntuació final del nivell (vermell) a partir del fotograma següent.
-            self.score_text = game.font.render(str(state.level_scores[level - 1]), True, COLOR_SCORE2)
-            screen.blit(self.level_names[level], (550, 20))
-
-        if won:
-            screen.blit(self.next_text_touch if game.touch_mode else game.next_text, (400, 650))
-            if level == 3 and state.difficulty == "Xtrem":
-                bonus = game.font.render(str(state.bonus_score), True, COLOR_SCORE)
-                screen.blit(bonus, (150, 60))
-        if state.collision_count > 0 and state.lives >= 1:
-            screen.blit(self.restart_text_touch if game.touch_mode else self.restart_text, (500, 500))
-        if game.touch_mode and not game.page_controls:
-            screen.blit(self.pause_button, self.pause_button.get_rect(center=self.pause_rect.center))
-            screen.blit(self.exit_button, self.exit_button.get_rect(center=self.exit_rect.center))
-        if self.paused:
-            screen.blit(self.pause_text_touch if game.touch_mode else self.pause_text, (400, 330))
-        elif self.shake > 0:
-            # Tremolor: es desplaça el fotograma ja dibuixat uns píxels.
-            self.shake -= 1
-            offset = (random.randint(-SHAKE_AMPLITUDE, SHAKE_AMPLITUDE),
-                      random.randint(-SHAKE_AMPLITUDE, SHAKE_AMPLITUDE))
-            screen.blit(screen.copy(), offset)
-
-        pg.display.flip()

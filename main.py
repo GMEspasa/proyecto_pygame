@@ -1,4 +1,6 @@
 import asyncio
+import logging
+import os
 import sys
 
 import pygame as pg
@@ -60,6 +62,11 @@ class Game:
         self.screen.blit(self.font.render(str(text), True, color), (x, y))
 
     @property
+    def tap_mode(self):
+        """Si cal mostrar textos i teclat tàctils: s'ha tocat el canvas o la pàgina té els seus controls."""
+        return self.touch_mode or self.page_controls
+
+    @property
     def escape_text(self):
         """El text de sortir, que no té sentit quan els controls són a la pàgina."""
         return self._no_text if self.page_controls else self._escape_text
@@ -100,10 +107,24 @@ class Game:
         sys.exit()
 
 
+def ensure_audio():
+    """Deixa el mòdul de so llest; sense dispositiu d'àudio fa servir el controlador mut.
+
+    Així el joc arrenca igual (sense sentir res) en lloc de petar a `Sound(...)`.
+    """
+    if pg.mixer.get_init():
+        return
+    logging.warning("No hi ha dispositiu d'àudio: el joc anirà sense so.")
+    pg.mixer.quit()
+    os.environ["SDL_AUDIODRIVER"] = "dummy"
+    pg.mixer.init()
+
+
 async def main():
     if sys.platform == "emscripten":
         pg.mixer.pre_init(44100, -16, 2, WEB_AUDIO_BUFFER)
     pg.init()
+    ensure_audio()
     game = Game()
     await game.main_loop()
     game.quit()

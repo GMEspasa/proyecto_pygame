@@ -14,9 +14,10 @@ COLOR_EASY = (81, 186, 26)
 COLOR_NORMAL = (189, 210, 30)
 COLOR_HARD = (228, 138, 33)
 COLOR_XTREM = (228, 33, 33)
+COLOR_LOCKED = (110, 110, 110)  # opció bloquejada al menú de dificultat
 
 # Cada dificultat multiplica la velocitat d'aparició d'enemics i la puntuació de victòria.
-DIFFICULTY_MULTIPLIER = {"Easy": 1, "Normal": 1.4, "Hard": 1.6, "Xtrem": 2.2}
+DIFFICULTY_MULTIPLIER = {"Easy": 1, "Normal": 1.4, "Hard": 1.6, "Xtrem": 1.8}
 
 # Els valors depenen dels fotogrames per segon (només el 60 està provat).
 SPAWN_INTERVAL = {30: 5, 60: 10, 120: 20}
@@ -57,8 +58,8 @@ TOUCH_MAX_SPEED = 12
 # fins a un màxim (multiplicador), i l'enemic especial canvia com si s'avancés de nivell.
 ENDLESS_RAMP_FRAMES = 1800
 ENDLESS_MAX_RAMP = 4
-# Fotogrames que es veu l'explosió abans de passar a escriure el nom, sense vides.
-ENDLESS_DEATH_FRAMES = 120
+# Fotogrames que es veu l'explosió en perdre l'última vida, abans del nom (infinit) o del game over.
+DEATH_FRAMES = 120
 
 # Control tàctil relatiu: la nau es mou el que es mou el dit (per aquest factor), vingui d'on vingui.
 TOUCH_GAIN = 1.5

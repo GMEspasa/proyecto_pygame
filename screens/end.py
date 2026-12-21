@@ -69,7 +69,7 @@ class NameInputScreen(Screen):
         spots = super().hotspots()
         spots.append((self.game.next_text.get_rect(topleft=(400, 650)), pg.K_SPACE, ""))
         # El teclat en pantalla només respon quan es veu (després del primer toc).
-        if self.game.touch_mode:
+        if self.game.tap_mode:
             spots.append((DELETE_RECT, pg.K_DELETE, ""))
             for rect, char, _ in self.keyboard:
                 spots.append((rect, ord(char.lower()) if char.isascii() else 0, char))
@@ -95,7 +95,7 @@ class NameInputScreen(Screen):
             (game.escape_text, (900, 20)),
             (game.next_text, (400, 650)),
         ])
-        if game.touch_mode:
+        if game.tap_mode:
             self.draw_keyboard()
         else:
             game.screen.blits([(game.delete_text, (800, 500)), (self.text_accepted, (300, 500))])
@@ -150,6 +150,7 @@ class ScoreScreen(RankingScreen):
     def __init__(self, game):
         super().__init__(game)
         self.sound = load_sound("sounds/pax10.wav")
+        self.unlocked_text = game.font.render("eXtrem difficulty unlocked!", True, COLOR_START)
 
     def enter(self):
         state = self.game.state
@@ -161,10 +162,13 @@ class ScoreScreen(RankingScreen):
 
     def leave(self):
         pg.mixer.stop()
+        self.game.state.xtrem_just_unlocked = False
 
     def draw(self):
         game = self.game
         self.draw_ranking()
+        if game.state.xtrem_just_unlocked:
+            game.screen.blit(self.unlocked_text, (400, 200))
         game.draw_text("Congratulations {}, your score is: {}".format(
             game.state.name, game.state.all_score), 300, 150, COLOR_SCORE)
         self.draw_top()
@@ -181,11 +185,24 @@ FILTERS = [
 
 
 class HallOfFameScreen(RankingScreen):
+    # Esborrar demana confirmació; si la base falla es mostra un avís.
+    confirming = False
+    delete_failed = False
+
     def __init__(self, game):
         super().__init__(game)
         self.title = game.font_big.render("Hall of Fame", True, COLOR_SCORE)
         # Els filtres es dibuixen en una fila; el rectangle serveix també per al tàctil.
         self.filter_texts = []
+        # Confirmació d'esborrat i avisos: el text es crea una sola vegada.
+        self.confirm_text = game.font_small.render(
+            "Delete ALL scores?  <Y> Yes   <any other key> No", True, COLOR_SCORE2)
+        self.confirm_yes = game.font_small.render("YES", True, COLOR_START)
+        self.confirm_no = game.font_small.render("NO", True, COLOR_START)
+        self.confirm_yes_rect = pg.Rect(400, 600, 150, 50)
+        self.confirm_no_rect = pg.Rect(620, 600, 150, 50)
+        self.error_text = game.font_small.render(
+            "The scores could not be deleted (database error)", True, COLOR_SCORE2)
         x = 300
         for key, difficulty, text in FILTERS:
             label = game.font_mini.render(text, True, COLOR_START)
@@ -195,17 +212,30 @@ class HallOfFameScreen(RankingScreen):
     def enter(self):
         # Cada vegada que s'entra es veuen totes les puntuacions.
         self.difficulty_filter = None
+        self.confirming = False
+        self.delete_failed = False
         super().enter()
 
     def hotspots(self):
+        if self.confirming:
+            return [(self.confirm_yes_rect, pg.K_y, "y"), (self.confirm_no_rect, pg.K_n, "n")]
         return super().hotspots() + [(rect.inflate(20, 30), key, "")
                                      for _, key, _, rect in self.filter_texts]
 
     def on_key(self, event):
+        if self.confirming:
+            # Només la Y esborra; qualsevol altra tecla (ESC inclosa) cancel·la sense sortir.
+            self.confirming = False
+            if event.key == pg.K_y:
+                if clear_scores():
+                    self.finish()
+                else:
+                    self.delete_failed = True
+            return
         super().on_key(event)
         if event.key == pg.K_DELETE:
-            clear_scores()
-            self.finish()
+            self.confirming = True
+            self.delete_failed = False
         for key, difficulty, _ in FILTERS:
             if event.key == key:
                 self.difficulty_filter = difficulty
@@ -219,3 +249,10 @@ class HallOfFameScreen(RankingScreen):
             if difficulty == self.difficulty_filter:
                 pg.draw.line(game.screen, COLOR_SCORE, rect.bottomleft, rect.bottomright, 2)
         self.draw_top()
+        if self.confirming:
+            game.screen.blit(self.confirm_text, (180, 540))
+            for rect, label in ((self.confirm_yes_rect, self.confirm_yes), (self.confirm_no_rect, self.confirm_no)):
+                pg.draw.rect(game.screen, COLOR_START, rect, 2)
+                game.screen.blit(label, label.get_rect(center=rect.center))
+        elif self.delete_failed:
+            game.screen.blit(self.error_text, (200, 600))

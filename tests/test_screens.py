@@ -15,7 +15,9 @@ sys.path.insert(0, ROOT)
 
 import assets
 import paths
+import progress
 import scores
+import sprites
 from screens import play as play_module
 
 
@@ -40,6 +42,8 @@ class ScreensTestCase(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self._db = paths.DB_PATH
         paths.DB_PATH = os.path.join(self._tmp.name, "score.db")
+        self._progress = paths.PROGRESS_PATH
+        paths.PROGRESS_PATH = os.path.join(self._tmp.name, "progress.json")
         self._flip = pg.display.flip
         self._keys = pg.key.get_pressed
         import main
@@ -49,6 +53,7 @@ class ScreensTestCase(unittest.TestCase):
         pg.display.flip = self._flip
         pg.key.get_pressed = self._keys
         paths.DB_PATH = self._db
+        paths.PROGRESS_PATH = self._progress
         self._tmp.cleanup()
         pg.quit()
         assets.clear_cache()
@@ -138,6 +143,7 @@ class MenuScreensTest(ScreensTestCase):
         self.press(pg.K_SPACE)
         asyncio.run(self.game.screens["Start"].run())
         self.assertEqual(self.game.status, "Difficulty")
+        progress.unlock_xtrem()
         self.press(pg.K_x)
         asyncio.run(self.game.screens["Difficulty"].run())
         self.assertEqual(self.game.status, "Game")
@@ -162,11 +168,31 @@ class MenuScreensTest(ScreensTestCase):
         self.assertEqual(scores.top_scores(), [("ABC", 1234)])
         self.assertEqual(scores.top_entries()[0][2:4], (self.game.state.difficulty, 0))
 
-    def test_hall_of_fame_clears_with_delete(self):
+    def test_hall_of_fame_clears_with_delete_and_confirmation(self):
         scores.save_score("A", 10, 0, 0, 0)
         self.press(pg.K_DELETE)
+        self.press(pg.K_y)
         asyncio.run(self.game.screens["Hall of fame"].run())
         self.assertEqual(scores.top_scores(), [])
+
+    def test_hall_of_fame_delete_without_confirmation_keeps_scores(self):
+        scores.save_score("A", 10, 0, 0, 0)
+        screen = self.game.screens["Hall of fame"]
+        # Delete + una altra tecla cancel·la, i ESC només surt després.
+        for key in (pg.K_DELETE, pg.K_n, pg.K_DELETE, pg.K_ESCAPE, pg.K_ESCAPE):
+            self.press(key)
+        asyncio.run(screen.run())
+        self.assertEqual(scores.top_scores(), [("A", 10)])
+
+    def test_hall_of_fame_warns_when_database_fails(self):
+        screen = self.game.screens["Hall of fame"]
+        os.makedirs(paths.DB_PATH)
+        for key in (pg.K_DELETE, pg.K_y):
+            self.press(key)
+        self.stop_after(3)
+        with self.assertLogs("scores", "WARNING"), self.assertRaises(_Enough):
+            asyncio.run(screen.run())
+        self.assertTrue(screen.delete_failed)
 
 
 class RobustnessTest(ScreensTestCase):
@@ -236,6 +262,61 @@ class RobustnessTest(ScreensTestCase):
         pg.key.get_pressed = lambda: _Keys()
         screen.handle_input()
         self.assertEqual(screen.ship.vy, 0)
+
+
+class BonusTest(ScreensTestCase):
+    """Joc bonus de l'astronauta: nivell 3 superat en dificultat Xtrem."""
+
+    def _bonus_screen(self):
+        play_module.WIN_SCORE_PER_LEVEL = {60: 0.15}  # 0,15 x nivell 3 x 1,8 (Xtrem) = 1 punt
+        self.addCleanup(setattr, play_module, "WIN_SCORE_PER_LEVEL", {30: 1000, 60: 2000, 120: 4000})
+        state = self.game.state
+        state.difficulty = "Xtrem"
+        state.level = 3
+        screen = self.game.screens["Game"]
+        self.stop_after(4)
+        with self.assertRaises(_Enough):
+            asyncio.run(screen.run())
+        self.assertTrue(screen.bonus_active)
+        return screen
+
+    def test_astronaut_collects_a_falling_alien_between_spawns(self):
+        screen = self._bonus_screen()
+        alien = sprites.EnemyBonus()
+        alien.rect.center = screen.astronaut.rect.center
+        screen.bonus_enemies.add(alien)
+        screen.spawn_time = 1000  # no n'apareix cap de nou en aquest fotograma
+        before = self.game.state.bonus_score
+        screen.update_bonus()
+        self.assertEqual(self.game.state.bonus_score, before + 10)
+
+    def test_astronaut_moves_in_diagonal(self):
+        screen = self._bonus_screen()
+        screen.handle_input()  # buida la cua i deixa l'estat net
+        pg.key.get_pressed = lambda: _Keys(pg.K_UP, pg.K_RIGHT)
+        screen.handle_input()
+        self.assertEqual((screen.astronaut.vx, screen.astronaut.vy), (0.5, -0.5))
+
+    def test_a_tap_outside_the_continue_text_does_not_end_the_bonus(self):
+        screen = self._bonus_screen()
+        screen.handle_tap((100, 100))
+        self.assertFalse(screen.tap)
+        screen.handle_tap((450, 665))
+        self.assertTrue(screen.tap)
+
+    def test_finger_drag_moves_the_astronaut(self):
+        screen = self._bonus_screen()
+        self.game.touch_mode = True
+        for name in ("get_pressed", "get_pos"):
+            self.addCleanup(setattr, pg.mouse, name, getattr(pg.mouse, name))
+        pg.mouse.get_pressed = lambda *a, **k: (True, False, False)
+        pos = {"now": (300, 300)}
+        pg.mouse.get_pos = lambda: pos["now"]
+        screen.handle_input()
+        pos["now"] = (400, 200)
+        screen.handle_input()
+        self.assertGreater(screen.astronaut.vx, 0)
+        self.assertLess(screen.astronaut.vy, 0)
 
 
 class PlayTest(ScreensTestCase):
@@ -457,7 +538,118 @@ class EndlessTest(ScreensTestCase):
         self.assertEqual(self.game.status, "End")  # sense vides, passa a escriure el nom
 
 
+class XtremUnlockTest(ScreensTestCase):
+    """L'Xtrem es desbloqueja en passar-se el Difícil i el progrés es conserva."""
+
+    def _choose(self, key):
+        self.press(key)
+        self.press(pg.K_ESCAPE)  # surt si la tecla no ha fet res
+        asyncio.run(self.game.screens["Difficulty"].run())
+
+    def test_xtrem_is_locked_by_default(self):
+        self.assertFalse(progress.is_xtrem_unlocked())
+        self._choose(pg.K_x)
+        self.assertEqual(self.game.status, "Start")  # ha acabat per l'ESC, no ha triat l'Xtrem
+        self.assertNotEqual(self.game.state.difficulty, "Xtrem")
+
+    def test_other_difficulties_are_always_available(self):
+        self._choose(pg.K_h)
+        self.assertEqual((self.game.status, self.game.state.difficulty), ("Game", "Hard"))
+
+    def test_locked_xtrem_is_drawn_in_grey_with_a_hint(self):
+        self.stop_after(3)
+        with self.assertRaises(_Enough):
+            asyncio.run(self.game.screens["Difficulty"].run())
+        self.assertFalse(self.game.screens["Difficulty"].xtrem_unlocked)
+
+    def test_unlocked_xtrem_can_be_chosen(self):
+        progress.unlock_xtrem()
+        self._choose(pg.K_x)
+        self.assertEqual((self.game.status, self.game.state.difficulty), ("Game", "Xtrem"))
+
+    def _finish_three_levels(self, difficulty, endless=False):
+        play_module.WIN_SCORE_PER_LEVEL = {60: 1}
+        self.addCleanup(setattr, play_module, "WIN_SCORE_PER_LEVEL", {30: 1000, 60: 2000, 120: 4000})
+        self.game.state.difficulty, self.game.state.endless = difficulty, endless
+        pg.key.get_pressed = lambda: _Keys(pg.K_SPACE)
+        for _ in range(3):
+            asyncio.run(self.game.screens["Game"].run())
+
+    def test_finishing_hard_unlocks_xtrem_for_good(self):
+        self._finish_three_levels("Hard")
+        self.assertEqual(self.game.status, "End")
+        self.assertTrue(self.game.state.xtrem_just_unlocked)
+        self.assertTrue(progress.is_xtrem_unlocked())
+
+    def test_finishing_other_difficulties_does_not_unlock(self):
+        self._finish_three_levels("Normal")
+        self.assertEqual(self.game.status, "End")
+        self.assertFalse(progress.is_xtrem_unlocked())
+
+    def test_score_screen_announces_the_unlock_once(self):
+        self._finish_three_levels("Hard")
+        screen = self.game.screens["Score"]
+        self.press(pg.K_ESCAPE)
+        asyncio.run(screen.run())
+        self.assertFalse(self.game.state.xtrem_just_unlocked)
+
+    def test_progress_survives_a_corrupt_or_unwritable_file(self):
+        with open(paths.PROGRESS_PATH, "w") as file:
+            file.write("no és json")
+        with self.assertLogs("progress", "WARNING"):
+            self.assertFalse(progress.is_xtrem_unlocked())
+        os.remove(paths.PROGRESS_PATH)
+        os.makedirs(paths.PROGRESS_PATH)  # un directori on hauria d'anar el fitxer
+        with self.assertLogs("progress", "WARNING"):
+            self.assertFalse(progress.unlock_xtrem())
+
+    def test_web_storage_is_used_on_emscripten(self):
+        store = {}
+
+        class Storage:
+            def getItem(self, key):
+                return store.get(key)
+
+            def setItem(self, key, value):
+                store[key] = value
+
+        original = progress.sys.platform
+        progress.sys.platform = "emscripten"
+        self.addCleanup(setattr, progress.sys, "platform", original)
+        progress._web_storage = Storage
+        self.addCleanup(delattr, progress, "_web_storage")
+        self.assertFalse(progress.is_xtrem_unlocked())
+        self.assertTrue(progress.unlock_xtrem())
+        self.assertTrue(progress.is_xtrem_unlocked())
+        self.assertFalse(os.path.exists(paths.PROGRESS_PATH))
+
+
+class NoLivesTest(ScreensTestCase):
+    def test_game_ends_by_itself_after_the_last_life(self):
+        screen = self.game.screens["Game"]
+        state = self.game.state
+        state.level = 4  # partida nova
+        orig = screen.update_play
+
+        def update_play():
+            if state.collision_count == 0 and screen.score_time > 5:
+                state.lives = 1
+                enemy = play_module.Enemy()
+                enemy.rect.center = screen.ship.rect.center
+                screen.enemies.add(enemy)
+            return orig()
+
+        screen.update_play = update_play
+        asyncio.run(screen.run())  # cap tecla: abans es quedava parat per sempre
+        self.assertEqual(self.game.status, "Game over")
+
+
 class PageControlsTest(ScreensTestCase):
+    def test_tap_texts_are_used_when_the_page_has_controls(self):
+        self.assertFalse(self.game.tap_mode)
+        self.game.page_controls = True
+        self.assertTrue(self.game.tap_mode)
+
     def test_desktop_has_no_page_controls(self):
         self.assertFalse(self.game.read_page_controls())
 

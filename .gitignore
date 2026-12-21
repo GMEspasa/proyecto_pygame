@@ -4,3 +4,10 @@ __pycache__/build/
 *-pygbag.*
 config-pygbag.py
 __pycache__/
+
+# Base de puntuacions local: es crea sola en jugar (no es versiona).
+data/*.db
+data/*.db-journal
+playtest/
+.coverage
+data/progress.json

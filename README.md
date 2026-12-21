@@ -8,9 +8,9 @@ Joc d'esquivar asteroides fet amb pygame: pilotes una nau a través de tres nive
 
 - Tens 3 vides. Cada impacte contra un enemic en treu una; si encara et queden vides, pots reprendre el nivell amb `R`.
 - Cada nivell s'acaba en arribar a la puntuació de victòria: la nau aterra al planeta i amb `ESPAI` passes al nivell següent.
-- Hi ha quatre dificultats (Easy, Normal, Hard, Xtrem). Com més alta, més enemics i més puntuació per guanyar.
+- Hi ha quatre dificultats (Easy, Normal, Hard, Xtrem). Com més alta, més enemics i més puntuació per guanyar. L'Xtrem comença bloquejat i es desbloqueja en passar-se el Difícil (nivells 1 a 3); es desa a `data/progress.json` a l'escriptori i al `localStorage` a la web. Per tornar-lo a bloquejar, esborra aquest fitxer.
 - Al nivell 3 en Xtrem hi ha un joc bonus: un astronauta que has de moure per recollir extraterrestres.
-- En acabar, escrius el teu nom i la puntuació es desa al Hall of Fame (SQLite, `data/score.db`).
+- En acabar, escrius el teu nom i la puntuació es desa al Hall of Fame (SQLite, `data/score.db`, que es crea sola i no es versiona).
 
 ![Partida al nivell Braxis](docs/img/play.jpg)
 
@@ -86,4 +86,4 @@ pygbag .
 
 Obre `http://localhost:8000` des del mòbil (o publica la carpeta `build/web`). En fusionar a `master`, el workflow `pages.yml` el publica a GitHub Pages (cal activar-ho a Settings > Pages > Source: GitHub Actions). Controls tàctils:
 arrossega el dit amunt i avall per moure la nau, toca el botó `II` per la pausa i `X` per sortir, i toca la pantalla per continuar o reiniciar el nivell. Als menús, toca el text de cada opció; al nom, hi ha un teclat en pantalla.
-En vertical, el joc queda a dalt i a sota la pàgina mostra els controls: un joystick (mou la nau; al joc bonus també l'astronauta) i els botons de pausa i sortir. Estan a `web/touch_controls.html` i el workflow els afegeix amb `web/inject_controls.py`; per provar-ho en local, executa aquest script sobre `build/web/index.html` després de `pygbag --build .`. En horitzontal el joc ocupa tota la pantalla, com abans. El joc bonus de l'astronauta (nivell 3 Xtrem) encara només funciona amb teclat. El primer toc o clic activa els botons tàctils.
+En vertical, el joc queda a dalt i a sota la pàgina mostra els controls: un joystick (mou la nau; al joc bonus també l'astronauta) i els botons de pausa i sortir. Estan a `web/touch_controls.html` i el workflow els afegeix amb `web/inject_controls.py`; per provar-ho en local, executa aquest script sobre `build/web/index.html` després de `pygbag --build .`. En horitzontal el joc ocupa tota la pantalla, com abans. El joc bonus de l'astronauta (nivell 3 Xtrem) es mou amb el joystick. El primer toc o clic activa els botons tàctils.
