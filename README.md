@@ -1,23 +1,62 @@
 # The SpaceX (Pygame)
 
-Proyecto final del Bootcamp 0 (Python) de Keepcoding
+Joc d'esquivar asteroides fet amb pygame: pilotes una nau a través de tres nivells (Braxis, Aiur i Tarsonis) i has d'arribar al planeta sense que els asteroides et destrueixin. És el projecte final del Bootcamp 0 (Python) de Keepcoding.
 
+![Pantalla d'inici](docs/img/start.jpg)
 
-## Instalación 🔧
+## Com es juga
 
-Instalar pygame en un entorno virtual o en tu máquina con:
+- Tens 3 vides. Cada impacte contra un enemic en treu una; si encara et queden vides, pots reprendre el nivell amb `R`.
+- Cada nivell s'acaba en arribar a la puntuació de victòria: la nau aterra al planeta i amb `ESPAI` passes al nivell següent.
+- Hi ha quatre dificultats (Easy, Normal, Hard, Xtrem). Com més alta, més enemics i més puntuació per guanyar.
+- Al nivell 3 en Xtrem hi ha un joc bonus: un astronauta que has de moure per recollir extraterrestres.
+- En acabar, escrius el teu nom i la puntuació es desa al Hall of Fame (SQLite, `data/score.db`).
 
-_Versión de pygame==1.9.6_
+![Partida al nivell Braxis](docs/img/play.jpg)
+
+### Controls
+
+| Tecla | Acció |
+| --- | --- |
+| `W` / `S` | Mou la nau amunt / avall |
+| `R` | Reinicia el nivell després d'un impacte |
+| `ESPAI` | Comença, continua o passa al nivell següent |
+| `ESC` | Surt de la pantalla actual |
+| `I`, `C`, `H` | Al menú: instruccions, crèdits, Hall of Fame |
+| `E`, `N`, `H`, `X` | A la tria de dificultat: Easy, Normal, Hard, Xtrem |
+| Fletxes i `L` | Joc bonus: mou l'astronauta i el fa girar |
+
+| Menú d'inici | Dificultat | Instruccions |
+| --- | --- | --- |
+| ![Menú d'inici](docs/img/start.jpg) | ![Tria de dificultat](docs/img/difficulty.jpg) | ![Instruccions](docs/img/info.jpg) |
+
+## Instal·lació i execució
+
+Cal Python 3.10 o superior. Dins d'un entorn virtual (recomanat):
 
 ```
+python -m venv .venv
+source .venv/bin/activate   # a Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-```
-
-Ejecutar el programa con:
-
-```
 python main.py
 ```
+
+`requirements.txt` demana `pygame>=2.0`. El joc funciona des de qualsevol directori.
+
+## Proves
+
+```
+python -m unittest discover -s tests -v
+```
+
+Les proves no necessiten pantalla ni so. En un servidor sense entorn gràfic, o per a captures automàtiques, defineix `SDL_VIDEODRIVER=dummy` i `SDL_AUDIODRIVER=dummy`. A GitHub, l'acció `Proves` les executa amb Python 3.10 i 3.13.
+
+## Estructura
+
+- `main.py`: classe `Game` i bucle principal.
+- `screens/`: una classe per pantalla (menús, final de partida, nivell).
+- `sprites.py`, `config.py`, `state.py`, `scores.py`, `assets.py`, `paths.py`: elements del joc, constants i nivells, estat de la partida, base de dades, recursos i rutes.
+- `docs/DEUTE-TECNIC.md`: inventari de deute tècnic i pla de modernització.
 
 ## Històric del projecte
 
