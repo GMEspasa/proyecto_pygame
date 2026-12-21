@@ -32,6 +32,8 @@ class Screen:
                 deadline += self.timeout_ms
                 self.on_timeout()
             self.draw()
+            self.game.update_orientation()
+            self.game.draw_rotate_hint()
             pg.display.flip()
             # Cedeix el control al navegador (pygbag); a l'escriptori no té cap efecte.
             await asyncio.sleep(0)
