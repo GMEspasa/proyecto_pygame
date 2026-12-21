@@ -1,5 +1,6 @@
 """Pantalla de partida: un nivell per execució de `run`."""
 import asyncio
+import math
 import random
 import sys
 
@@ -9,6 +10,7 @@ from assets import load_image, load_sound
 from config import (COLOR_SCORE, COLOR_SCORE2, DIFFICULTY_MULTIPLIER, FPS, LEVELS,
                     LIVES_BONUS, MAX_LIVES, POWERUP_INTERVAL, SCREEN_SIZE, SPECIAL_ENEMY_CHANCE,
                     SHAKE_AMPLITUDE, SHAKE_FRAMES, STAR_COUNT,
+                    ENDLESS_DEATH_FRAMES, ENDLESS_MAX_RAMP, ENDLESS_RAMP_FRAMES,
                     TOUCH_EXIT_RECT, TOUCH_MAX_SPEED, TOUCH_PAUSE_RECT, SPAWN_INTERVAL, VOLUME, WIN_SCORE_PER_LEVEL)
 from sprites import (Astronaut, ChaserEnemy, CometEnemy, Enemy, EnemyBonus, Planet, PowerUp,
                      SpaceShip, ZigzagEnemy)
@@ -41,6 +43,7 @@ class PlayScreen:
         self.paused = False
         self.tap = False
         self.exit_requested = False
+        self.death_frames = 0
         self.powerup_time = POWERUP_INTERVAL[FPS]
         self.shake = 0
         # Generador propi: les estrelles no toquen la seqüència aleatòria del joc.
@@ -66,6 +69,9 @@ class PlayScreen:
 
         self.config_level()
         state.win_score = round(self.win_score_level * state.level * self.multiplier)
+        if state.endless:
+            state.win_score = -1  # no s'arriba mai: el nivell no s'acaba
+            self.score_time = max(1, state.endless_score)  # continua amb la puntuació després d'un impacte
 
         finished = False
         while not finished:
@@ -129,11 +135,14 @@ class PlayScreen:
             state.win_score = 0
             state.bonus_score = 0
             state.level_scores = [0, 0, 0]
+            state.endless_score = 0
+        if state.endless:
+            state.level = 1  # el mode infinit fa servir el fons i la música del nivell 1
 
         level = state.level
         data = LEVELS[level]
         self.planets.add(Planet(level))
-        self.spawn_left = data["enemies"]
+        self.spawn_left = math.inf if state.endless else data["enemies"]
         self.spawn_time = 0
         state.level_scores[level - 1] = 0
         music = self.level_music[level]
@@ -210,7 +219,9 @@ class PlayScreen:
         Retorna `True` si el jugador demana reiniciar el nivell.
         """
         state = self.game.state
-        self.spawn_time -= self.spawn_step
+        if state.endless and self.score_time > 0:
+            state.endless_score = self.score_time
+        self.spawn_time -= self.current_spawn_step()
         if self.spawn_time <= 0 and self.spawn_left > 0:
             self.spawn_left -= 1
             self.spawn_time = self.spawn_interval
@@ -245,13 +256,30 @@ class PlayScreen:
 
         restart = (state.collision_count > 0 and state.lives >= 1
                    and (pg.key.get_pressed()[pg.K_r] or self.tap))
+        if state.endless and state.collision_count > 0 and state.lives < 1:
+            # Sense vides: es veu l'explosió i es passa a escriure el nom.
+            self.death_frames += 1
+            if self.death_frames >= ENDLESS_DEATH_FRAMES:
+                state.level = 4
+                restart = True
         self.score_text = self.game.font.render(str(self.score_time), True, COLOR_SCORE)
         return restart
+
+    def current_spawn_step(self):
+        """Velocitat d'aparició d'enemics; al mode infinit puja amb el temps fins a un màxim."""
+        if not self.game.state.endless:
+            return self.spawn_step
+        # Cada ENDLESS_RAMP_FRAMES la cadència puja una vegada la inicial.
+        return self.spawn_step * min(1 + self.score_time / ENDLESS_RAMP_FRAMES, ENDLESS_MAX_RAMP)
 
     def new_enemy(self):
         """Enemic normal o, de tant en tant, l'especial del nivell."""
         if random.random() < SPECIAL_ENEMY_CHANCE:
-            level = self.game.state.level
+            state = self.game.state
+            level = state.level
+            if state.endless:
+                # Al mode infinit l'enemic especial canvia amb el temps.
+                level = 1 + self.score_time // ENDLESS_RAMP_FRAMES % 3
             if level == 1:
                 return ZigzagEnemy()
             if level == 2:
@@ -303,6 +331,10 @@ class PlayScreen:
     def update_scores(self):
         state = self.game.state
         level = state.level
+        if state.endless:
+            state.level_scores = [state.endless_score, 0, 0]
+            state.all_score = state.endless_score
+            return
         if level in LEVELS:
             score = self.score_time + LEVELS[level]["base_score"]
             if level == 3:

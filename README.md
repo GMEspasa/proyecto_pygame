@@ -21,6 +21,7 @@ Joc d'esquivar asteroides fet amb pygame: pilotes una nau a través de tres nive
 | `W` / `S` | Mou la nau amunt / avall |
 | `P` | Pausa i reprèn la partida |
 | `R` | Reinicia el nivell després d'un impacte |
+| `M` | Al menú d'inici: mode infinit (sense final, la dificultat puja sola) |
 | `ESPAI` | Comença, continua o passa al nivell següent |
 | `ESC` | Surt de la pantalla actual |
 | `I`, `C`, `H` | Al menú: instruccions, crèdits, Hall of Fame |
