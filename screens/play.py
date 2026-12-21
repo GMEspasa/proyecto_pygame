@@ -5,8 +5,9 @@ import pygame as pg
 
 from assets import load_image, load_sound
 from config import (COLOR_SCORE, COLOR_SCORE2, DIFFICULTY_MULTIPLIER, FPS, LEVELS,
-                    LIVES_BONUS, MAX_LIVES, POWERUP_INTERVAL, SCREEN_SIZE, SPAWN_INTERVAL, VOLUME, WIN_SCORE_PER_LEVEL)
-from sprites import Astronaut, Enemy, EnemyBonus, Planet, PowerUp, SpaceShip
+                    LIVES_BONUS, MAX_LIVES, POWERUP_INTERVAL, SCREEN_SIZE, SPECIAL_ENEMY_CHANCE, SPAWN_INTERVAL, VOLUME, WIN_SCORE_PER_LEVEL)
+from sprites import (Astronaut, ChaserEnemy, CometEnemy, Enemy, EnemyBonus, Planet, PowerUp,
+                     SpaceShip, ZigzagEnemy)
 
 BACKGROUND_WIDTH = 2560
 
@@ -176,7 +177,7 @@ class PlayScreen:
         if self.spawn_time <= 0 and self.spawn_left > 0:
             self.spawn_left -= 1
             self.spawn_time = self.spawn_interval
-            self.enemies.add(Enemy())
+            self.enemies.add(self.new_enemy())
             self.all_sprites.add(self.enemies)
 
         self.update_powerups()
@@ -204,6 +205,17 @@ class PlayScreen:
                    and pg.key.get_pressed()[pg.K_r])
         self.score_text = self.game.font.render(str(self.score_time), True, COLOR_SCORE)
         return restart
+
+    def new_enemy(self):
+        """Enemic normal o, de tant en tant, l'especial del nivell."""
+        if random.random() < SPECIAL_ENEMY_CHANCE:
+            level = self.game.state.level
+            if level == 1:
+                return ZigzagEnemy()
+            if level == 2:
+                return ChaserEnemy(self.ship)
+            return CometEnemy()
+        return Enemy()
 
     def update_powerups(self):
         """Fa aparèixer i recollir bonus mentre la nau no ha xocat."""

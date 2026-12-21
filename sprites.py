@@ -43,6 +43,61 @@ class Enemy(pg.sprite.Sprite):
             self.kill()
 
 
+class ZigzagEnemy(Enemy):
+    """Nivell 1: es mou amunt i avall mentre avança."""
+
+    def reset(self):
+        super().reset()
+        self.vy = random.choice([-3, 3])
+        self.ticks = 0
+
+    def update(self, limit_x, limit_y):
+        self.ticks += 1
+        if self.ticks % 30 == 0:
+            self.vy = -self.vy
+        super().update(limit_x, limit_y)
+        self.rect.centery = max(30, min(limit_y - 30, self.rect.centery))
+
+
+class ChaserEnemy(Enemy):
+    """Nivell 2: l'OVNI s'acosta a l'altura de la nau, lentament."""
+    CHASE_SPEED = 2
+
+    def __init__(self, target):
+        self.target = target
+        super().__init__()
+        self.image = pg.transform.scale(load_image("images/ovni.png"), (self.w, self.h))
+
+    def reset(self):
+        super().reset()
+        self.vx = random.choice([-5, -4])
+
+    def update(self, limit_x, limit_y):
+        # Només persegueix mentre és davant de la nau.
+        if self.rect.centerx > self.target.rect.centerx:
+            if self.rect.centery < self.target.rect.centery:
+                self.vy = self.CHASE_SPEED
+            elif self.rect.centery > self.target.rect.centery:
+                self.vy = -self.CHASE_SPEED
+            else:
+                self.vy = 0
+        else:
+            self.vy = 0
+        super().update(limit_x, limit_y)
+
+
+class CometEnemy(Enemy):
+    """Nivell 3: cometa molt ràpid."""
+
+    def __init__(self):
+        super().__init__()
+        self.image = pg.transform.scale(load_image("images/rock2.png"), (self.w, self.h))
+
+    def reset(self):
+        super().reset()
+        self.vx = random.choice([-15, -13])
+
+
 class PowerUp(pg.sprite.Sprite):
     """Bonus que s'apropa per l'esquerra: `shield` protegeix d'un impacte, `life` dóna una vida."""
     SIZE = 40
