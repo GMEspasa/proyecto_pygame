@@ -78,6 +78,13 @@ class Game:
         import platform  # al navegador `platform.window` és el `window` de JavaScript
         return bool(platform.window.matchMedia(WEB_CONTROLS_QUERY).matches)
 
+    def read_stick_y(self):
+        """Vertical del joystick de la pàgina, de -1 (amunt) a 1 (avall); 0 si no hi és o no es toca."""
+        if not self.page_controls or sys.platform != "emscripten":
+            return 0.0
+        import platform
+        return float(getattr(platform.window, "touchStickY", 0) or 0)
+
     def update_page_controls(self):
         """Es mira cada mig segon, no a cada fotograma."""
         self._orientation_frames += 1

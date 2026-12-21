@@ -67,3 +67,5 @@ WEB_AUDIO_BUFFER = 4096
 # Consulta CSS que activa els controls tàctils de la pàgina web (mòbil en vertical); ha de ser
 # la mateixa que `web/touch_controls.html`.
 WEB_CONTROLS_QUERY = "(pointer: coarse) and (orientation: portrait)"
+# Part de la diferència entre la velocitat desitjada i l'actual que es recorre a cada fotograma amb el joystick.
+STICK_SMOOTHING = 0.25
