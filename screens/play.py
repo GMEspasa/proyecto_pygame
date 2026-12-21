@@ -1,10 +1,12 @@
 """Pantalla de partida: un nivell per execució de `run`."""
+import random
+
 import pygame as pg
 
 from assets import load_image, load_sound
 from config import (COLOR_SCORE, COLOR_SCORE2, DIFFICULTY_MULTIPLIER, FPS, LEVELS,
-                    LIVES_BONUS, SCREEN_SIZE, SPAWN_INTERVAL, VOLUME, WIN_SCORE_PER_LEVEL)
-from sprites import Astronaut, Enemy, EnemyBonus, Planet, SpaceShip
+                    LIVES_BONUS, MAX_LIVES, POWERUP_INTERVAL, SCREEN_SIZE, SPAWN_INTERVAL, VOLUME, WIN_SCORE_PER_LEVEL)
+from sprites import Astronaut, Enemy, EnemyBonus, Planet, PowerUp, SpaceShip
 
 BACKGROUND_WIDTH = 2560
 
@@ -20,12 +22,15 @@ class PlayScreen:
         self.level_music = {n: load_sound(data["music"]) for n, data in LEVELS.items()}
         # Text de la puntuació: es conserva entre fotogrames, com a l'original.
         self.score_text = game.font.render("0", True, COLOR_SCORE)
+        self.pickup_sound = load_sound("sounds/ping.wav")
 
     def run(self):
         game = self.game
         state = game.state
         self.score_time = 1
         self.paused = False
+        self.powerup_time = POWERUP_INTERVAL[FPS]
+        state.shield = False
         state.bonus_score = 0
         self.bg_x = 0
 
@@ -37,6 +42,7 @@ class PlayScreen:
         self.planets = pg.sprite.Group()
         self.enemies = pg.sprite.Group()
         self.bonus_enemies = pg.sprite.Group()
+        self.powerups = pg.sprite.Group()
         self.all_sprites = pg.sprite.Group(self.ship)
 
         self.config_level()
@@ -173,10 +179,17 @@ class PlayScreen:
             self.enemies.add(Enemy())
             self.all_sprites.add(self.enemies)
 
-        for _ in self.ship.check_collision(self.enemies, FPS):
-            state.collision_count += 1
-            self.spawn_left = 0
-            self.score_time = 0
+        self.update_powerups()
+
+        if state.shield:
+            # L'escut destrueix l'enemic que toca la nau i es gasta.
+            if pg.sprite.spritecollide(self.ship, self.enemies, True):
+                state.shield = False
+        else:
+            for _ in self.ship.check_collision(self.enemies, FPS):
+                state.collision_count += 1
+                self.spawn_left = 0
+                self.score_time = 0
 
         if state.collision_count < self.score_time:
             self.score_time += 1
@@ -191,6 +204,27 @@ class PlayScreen:
                    and pg.key.get_pressed()[pg.K_r])
         self.score_text = self.game.font.render(str(self.score_time), True, COLOR_SCORE)
         return restart
+
+    def update_powerups(self):
+        """Fa aparèixer i recollir bonus mentre la nau no ha xocat."""
+        state = self.game.state
+        if state.collision_count > 0:
+            return
+        self.powerup_time -= 1
+        if self.powerup_time <= 0:
+            self.powerup_time = POWERUP_INTERVAL[FPS]
+            kinds = [kind for kind in PowerUp.KINDS
+                     if (kind == "shield" and not state.shield)
+                     or (kind == "life" and state.lives < MAX_LIVES)]
+            if kinds:
+                self.powerups.add(PowerUp(random.choice(kinds)))
+                self.all_sprites.add(self.powerups)
+        for powerup in pg.sprite.spritecollide(self.ship, self.powerups, True):
+            self.pickup_sound.play()
+            if powerup.kind == "shield":
+                state.shield = True
+            else:
+                state.lives = min(state.lives + 1, MAX_LIVES)
 
     def update_landing(self):
         """Nivell superat: la nau aterra al planeta."""
@@ -237,6 +271,8 @@ class PlayScreen:
             screen.blit(background, (self.bg_x + BACKGROUND_WIDTH, 0))
 
         self.all_sprites.draw(screen)
+        if state.shield and state.collision_count == 0:
+            pg.draw.circle(screen, (180, 220, 255), self.ship.rect.center, 38, 3)
 
         screen.blit(game.score_label, (10, 20))
         screen.blit(self.score_text, (150, 20))

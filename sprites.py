@@ -43,6 +43,33 @@ class Enemy(pg.sprite.Sprite):
             self.kill()
 
 
+class PowerUp(pg.sprite.Sprite):
+    """Bonus que s'apropa per l'esquerra: `shield` protegeix d'un impacte, `life` dóna una vida."""
+    SIZE = 40
+    SPEED = -5
+    KINDS = ("shield", "life")
+
+    def __init__(self, kind):
+        super().__init__()
+        self.kind = kind
+        self.image = pg.Surface((self.SIZE, self.SIZE), pg.SRCALPHA, 32)
+        if kind == "shield":
+            center = (self.SIZE // 2, self.SIZE // 2)
+            pg.draw.circle(self.image, (80, 160, 255, 120), center, self.SIZE // 2)
+            pg.draw.circle(self.image, (180, 220, 255), center, self.SIZE // 2, 3)
+        else:
+            self.image.blit(pg.transform.scale(load_image("images/lives.png"),
+                                               (self.SIZE, self.SIZE)), (0, 0))
+        self.rect = self.image.get_rect()
+        self.rect.centerx = 1300
+        self.rect.centery = random.randint(50, 700)
+
+    def update(self, limit_x, limit_y):
+        self.rect.centerx += self.SPEED
+        if self.rect.centerx <= -50:
+            self.kill()
+
+
 class SpaceShip(pg.sprite.Sprite):
     vx = 0
     vy = 0

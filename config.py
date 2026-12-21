@@ -37,3 +37,8 @@ LEVELS = {
 
 # Bonificació del nivell 3 segons les vides que queden.
 LIVES_BONUS = {3: 600, 2: 400, 1: 200}
+
+# Bonus que cauen durant el nivell (escut i vida extra): fotogrames entre aparicions.
+POWERUP_INTERVAL = {30: 300, 60: 600, 120: 1200}
+# Màxim de vides; més no hi caben a la pantalla.
+MAX_LIVES = 4

@@ -251,6 +251,50 @@ class PlayTest(ScreensTestCase):
         screen.run()
         self.assertEqual(self.game.status, "Game over")
 
+    def test_shield_absorbs_one_hit(self):
+        state = self.game.state
+        screen = self.game.screens["Game"]
+        # Es dona l'escut i s'hi posa un enemic a sobre de la nau.
+        orig_update_play = screen.update_play
+
+        def update_play():
+            if state.collision_count == 0 and not hasattr(screen, "_given"):
+                screen._given = True
+                state.shield = True
+                screen._enemy = play_module.Enemy()
+                screen._enemy.rect.center = screen.ship.rect.center
+                screen.enemies.add(screen._enemy)
+            return orig_update_play()
+
+        screen.update_play = update_play
+        self.stop_after(3)
+        with self.assertRaises(_Enough):
+            screen.run()
+        self.assertFalse(state.shield)
+        self.assertEqual((state.collision_count, state.lives), (0, 3))
+        self.assertFalse(screen._enemy.alive() and screen._enemy in screen.enemies)
+
+    def test_extra_life_is_capped(self):
+        state = self.game.state
+        screen = self.game.screens["Game"]
+        state.level = 4  # nova partida: 3 vides
+        orig = screen.update_powerups
+
+        def update_powerups():
+            if not hasattr(screen, "_given"):
+                screen._given = True
+                powerup = play_module.PowerUp("life")
+                powerup.rect.center = screen.ship.rect.center
+                screen.powerups.add(powerup)
+                screen.all_sprites.add(powerup)
+            orig()
+
+        screen.update_powerups = update_powerups
+        self.stop_after(3)
+        with self.assertRaises(_Enough):
+            screen.run()
+        self.assertEqual(state.lives, 4)
+
 
 if __name__ == "__main__":
     unittest.main()
