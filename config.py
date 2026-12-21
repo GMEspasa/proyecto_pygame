@@ -49,6 +49,6 @@ SHAKE_FRAMES = 20
 SHAKE_AMPLITUDE = 8
 
 # Controls tàctils: botons de la partida (pausa i sortir) i velocitat màxima en seguir el dit.
-TOUCH_PAUSE_RECT = (1200, 5, 60, 50)
-TOUCH_EXIT_RECT = (1130, 5, 60, 50)
+TOUCH_PAUSE_RECT = (1200, 655, 60, 50)
+TOUCH_EXIT_RECT = (1130, 655, 60, 50)
 TOUCH_MAX_SPEED = 12

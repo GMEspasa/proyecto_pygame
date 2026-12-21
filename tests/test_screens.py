@@ -354,6 +354,12 @@ class TouchTest(ScreensTestCase):
         self.assertEqual(self.game.status, "Difficulty")
         self.assertTrue(self.game.touch_mode)
 
+    def test_mouse_click_does_not_type_when_keyboard_is_hidden(self):
+        self.click(130, 370)  # on seria la "A" si el teclat es veiés
+        self.click(500, 668)
+        asyncio.run(self.game.screens["End"].run())
+        self.assertEqual(self.game.state.name, "")
+
     def test_tap_on_escape_text_exits_a_screen(self):
         self.click(950, 40)
         asyncio.run(self.game.screens["Info"].run())
@@ -361,6 +367,7 @@ class TouchTest(ScreensTestCase):
 
     def test_on_screen_keyboard_types_a_name(self):
         screen = self.game.screens["End"]
+        self.game.touch_mode = True  # com al mòbil: ja s'ha tocat la pantalla abans
         x0, y0 = 120, 360
         for index in (0, 1, 2):  # A, B, C
             self.click(x0 + 80 * index + 10, y0 + 10)
@@ -382,13 +389,13 @@ class TouchTest(ScreensTestCase):
 
     def test_pause_and_exit_buttons(self):
         screen = self.game.screens["Game"]
-        self.click(1230, 30)  # pausa
+        self.click(1230, 680)  # pausa
         self.stop_after(4)
         with self.assertRaises(_Enough):
             asyncio.run(screen.run())
         self.assertTrue(screen.paused)
         pg.display.flip = self._flip
-        self.click(1160, 30)  # sortir
+        self.click(1160, 680)  # sortir
         asyncio.run(screen.run())
         self.assertEqual(self.game.status, "Game over")
 

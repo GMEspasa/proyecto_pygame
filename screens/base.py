@@ -61,11 +61,11 @@ class Screen:
 
     def on_click(self, pos):
         """Un toc (o clic) a una zona fa el mateix que la seva tecla."""
-        self.game.touch_mode = True
         for rect, key, char in self.hotspots():
             if rect.collidepoint(pos):
                 pg.event.post(pg.event.Event(pg.KEYDOWN, key=key, unicode=char, mod=0))
                 break
+        self.game.touch_mode = True
 
     def on_timeout(self):
         self.finish()

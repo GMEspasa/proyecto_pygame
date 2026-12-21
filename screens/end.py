@@ -12,7 +12,7 @@ ACCEPTED_KEYS = "ABCDEFGHIJKLMNÑOPQRSTUVWXYZ0123456789"
 KEYBOARD_COLUMNS = 13
 KEYBOARD_ORIGIN = (120, 360)
 KEY_SIZE = (80, 52)
-DELETE_RECT = pg.Rect(700, 545, 150, 50)
+DELETE_RECT = pg.Rect(700, 524, 150, 44)
 
 
 class GameOverScreen(Screen):
@@ -67,9 +67,11 @@ class NameInputScreen(Screen):
     def hotspots(self):
         spots = super().hotspots()
         spots.append((self.game.next_text.get_rect(topleft=(400, 650)), pg.K_SPACE, ""))
-        spots.append((DELETE_RECT, pg.K_DELETE, ""))
-        for rect, char, _ in self.keyboard:
-            spots.append((rect, ord(char.lower()) if char.isascii() else 0, char))
+        # El teclat en pantalla només respon quan es veu (després del primer toc).
+        if self.game.touch_mode:
+            spots.append((DELETE_RECT, pg.K_DELETE, ""))
+            for rect, char, _ in self.keyboard:
+                spots.append((rect, ord(char.lower()) if char.isascii() else 0, char))
         return spots
 
     def on_key(self, event):
