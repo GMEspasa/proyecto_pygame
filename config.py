@@ -15,9 +15,6 @@ COLOR_NORMAL = (189, 210, 30)
 COLOR_HARD = (228, 138, 33)
 COLOR_XTREM = (228, 33, 33)
 
-# Temporitzador compartit per totes les pantalles (sortida automàtica).
-TIMER_EVENT = pg.USEREVENT + 1
-
 # Cada dificultat multiplica la velocitat d'aparició d'enemics i la puntuació de victòria.
 DIFFICULTY_MULTIPLIER = {"Easy": 1, "Normal": 1.4, "Hard": 1.6, "Xtrem": 2.2}
 
@@ -50,3 +47,8 @@ SPECIAL_ENEMY_CHANCE = 0.2
 STAR_COUNT = 60
 SHAKE_FRAMES = 20
 SHAKE_AMPLITUDE = 8
+
+# Controls tàctils: botons de la partida (pausa i sortir) i velocitat màxima en seguir el dit.
+TOUCH_PAUSE_RECT = (1200, 655, 60, 50)
+TOUCH_EXIT_RECT = (1130, 655, 60, 50)
+TOUCH_MAX_SPEED = 12

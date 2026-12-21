@@ -40,6 +40,11 @@ class StartScreen(Screen):
             if event.key == key:
                 self.finish(status)
 
+    def hotspots(self):
+        # Cada línia del menú ocupa 40 px d'alçada, com al dibuix.
+        return [(pg.Rect(480, self.y + 550 + 40 * i, 420, 40), key, "")
+                for i, (key, _, _) in enumerate(self.options)]
+
     def on_timeout(self):
         self.finish("Hall of fame")
 
@@ -87,6 +92,12 @@ class DifficultyScreen(Screen):
             if event.key == key:
                 self.game.state.difficulty = difficulty
                 self.finish("Game")
+
+    def hotspots(self):
+        spots = super().hotspots()
+        for option, text in zip(self.options, self.option_texts):
+            spots.append((text.get_rect(topleft=option[4]).inflate(60, 60), option[0], ""))
+        return spots
 
     def leave(self):
         pg.mixer.stop()

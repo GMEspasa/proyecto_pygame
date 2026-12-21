@@ -1,3 +1,4 @@
+import asyncio
 import sys
 
 import pygame as pg
@@ -17,6 +18,8 @@ class Game:
         pg.display.set_caption("SpaceX")
 
         self.state = GameState()
+        # Es posa a `True` en el primer toc o clic: llavors es mostren els botons tàctils.
+        self.touch_mode = False
         self.status = "Start"
 
         self.font_mini = load_font(20)
@@ -32,6 +35,7 @@ class Game:
         self.escape_text = self.font.render("Press <ESC> for exit", True, COLOR_SCORE)
         self.next_text = self.font.render("Press <SPACE> for continue", True, COLOR_SCORE)
         self.score_label = self.font.render("Score:", True, COLOR_SCORE)
+        self.escape_rect = self.escape_text.get_rect(topleft=(900, 20))
         self.delete_text = self.font_mini.render("<SUPR> - Delete", True, COLOR_START)
 
         # Cada estat té la seva pantalla; el nom és el valor de `self.status`.
@@ -50,17 +54,21 @@ class Game:
     def draw_text(self, text, x, y, color):
         self.screen.blit(self.font.render(str(text), True, color), (x, y))
 
-    def main_loop(self):
+    async def main_loop(self):
         while True:
-            self.screens[self.status].run()
+            await self.screens[self.status].run()
 
     def quit(self):
         pg.quit()
         sys.exit()
 
 
-if __name__ == "__main__":
+async def main():
     pg.init()
     game = Game()
-    game.main_loop()
+    await game.main_loop()
     game.quit()
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
