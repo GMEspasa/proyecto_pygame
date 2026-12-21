@@ -32,7 +32,7 @@
     }
 
     #tc-stick {
-      --size: min(52vw, 40vh);
+      --size: min(36vw, 26vh);
       position: relative;
       width: var(--size);
       height: var(--size);
@@ -88,10 +88,11 @@
 
 <script>
 (function () {
-  // Les tecles que el joc ja entén: W/S mouen la nau i les fletxes l'astronauta; P pausa i Esc surt.
+  // Les tecles que el joc ja entén: les fletxes mouen l'astronauta; P pausa i Esc surt.
+  // La nau no fa servir tecles: el joc llegeix `window.touchStickY` (de -1 a 1, proporcional).
   const KEYS = {
-    up: [["w", "KeyW", 87], ["ArrowUp", "ArrowUp", 38]],
-    down: [["s", "KeyS", 83], ["ArrowDown", "ArrowDown", 40]],
+    up: [["ArrowUp", "ArrowUp", 38]],
+    down: [["ArrowDown", "ArrowDown", 40]],
     left: [["ArrowLeft", "ArrowLeft", 37]],
     right: [["ArrowRight", "ArrowRight", 39]],
     pause: [["p", "KeyP", 80]],
@@ -116,6 +117,8 @@
   const stick = document.getElementById("tc-stick");
   const knob = document.getElementById("tc-knob");
   const DEAD_ZONE = 0.3;
+  const STICK_DEAD_ZONE = 0.08;
+  window.touchStickY = 0;
   let stickPointer = null;
 
   function moveStick(event) {
@@ -126,6 +129,7 @@
     const length = Math.hypot(dx, dy);
     if (length > 1) { dx /= length; dy /= length; }
     knob.style.transform = `translate(${dx * radius * 0.58}px, ${dy * radius * 0.58}px)`;
+    window.touchStickY = Math.abs(dy) < STICK_DEAD_ZONE ? 0 : dy;
     setKey("left", dx < -DEAD_ZONE);
     setKey("right", dx > DEAD_ZONE);
     setKey("up", dy < -DEAD_ZONE);
@@ -135,6 +139,7 @@
   function releaseStick() {
     stickPointer = null;
     knob.style.transform = "";
+    window.touchStickY = 0;
     for (const name of ["left", "right", "up", "down"]) setKey(name, false);
   }
 

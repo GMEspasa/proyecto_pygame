@@ -477,6 +477,31 @@ class PageControlsTest(ScreensTestCase):
         self.assertFalse(screen.paused)
         self.assertTrue(self.game.page_controls)
 
+    def test_ship_follows_the_stick_smoothly_and_proportionally(self):
+        screen = self.game.screens["Game"]
+        self.game.page_controls = True
+        self.game.read_page_controls = lambda: True
+        self.game.read_stick_y = lambda: stick["y"]
+        stick = {"y": 1.0}
+        speeds = []
+        real_flip = pg.display.flip
+
+        def flip():
+            speeds.append(screen.ship.vy)
+            if len(speeds) == 20:
+                stick["y"] = 0.0
+            if len(speeds) >= 45:
+                raise _Enough
+            real_flip()
+
+        pg.display.flip = flip
+        with self.assertRaises(_Enough):
+            asyncio.run(screen.run())
+        self.assertLess(speeds[0], 6)  # arrenca poc a poc
+        self.assertEqual(max(speeds), 12)  # i arriba a la velocitat màxima
+        self.assertEqual(speeds[-1], 0)  # frena sense quedar-se mogut
+        self.assertTrue(all(abs(b - a) <= 4 for a, b in zip(speeds, speeds[1:])))
+
     def test_in_game_buttons_do_not_answer_when_the_page_has_controls(self):
         screen = self.game.screens["Game"]
         self.game.page_controls = True

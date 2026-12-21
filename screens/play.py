@@ -11,7 +11,7 @@ from config import (COLOR_SCORE, COLOR_SCORE2, DIFFICULTY_MULTIPLIER, FPS, LEVEL
                     LIVES_BONUS, MAX_LIVES, POWERUP_INTERVAL, SCREEN_SIZE, SPECIAL_ENEMY_CHANCE,
                     SHAKE_AMPLITUDE, SHAKE_FRAMES, STAR_COUNT,
                     ENDLESS_DEATH_FRAMES, ENDLESS_MAX_RAMP, ENDLESS_RAMP_FRAMES,
-                    TOUCH_EXIT_RECT, TOUCH_GAIN, TOUCH_MAX_SPEED, TOUCH_PAUSE_RECT, SPAWN_INTERVAL, VOLUME, WIN_SCORE_PER_LEVEL)
+                    TOUCH_EXIT_RECT, TOUCH_GAIN, TOUCH_MAX_SPEED, STICK_SMOOTHING, TOUCH_PAUSE_RECT, SPAWN_INTERVAL, VOLUME, WIN_SCORE_PER_LEVEL)
 from sprites import (Astronaut, ChaserEnemy, CometEnemy, Enemy, EnemyBonus, Planet, PowerUp,
                      SpaceShip, ZigzagEnemy)
 
@@ -44,6 +44,7 @@ class PlayScreen:
         self.tap = False
         self.exit_requested = False
         self.touch_origin = None
+        self.stick_speed = 0.0
         self.death_frames = 0
         self.powerup_time = POWERUP_INTERVAL[FPS]
         self.shake = 0
@@ -183,6 +184,13 @@ class PlayScreen:
                 target = ship_start + TOUCH_GAIN * (finger_y - finger_start)
                 offset = int(target - self.ship.rect.centery) // 3
                 self.ship.vy = max(-TOUCH_MAX_SPEED, min(TOUCH_MAX_SPEED, offset))
+            elif self.game.page_controls:
+                # Joystick de la pàgina: velocitat proporcional (amb corba suau a prop del centre) i
+                # inèrcia, perquè la nau no arrenqui ni freni de cop.
+                stick = self.game.read_stick_y()
+                target = TOUCH_MAX_SPEED * math.copysign(abs(stick) ** 1.5, stick)
+                self.stick_speed += (target - self.stick_speed) * STICK_SMOOTHING
+                self.ship.vy = round(self.stick_speed)
             elif keys[pg.K_w]:
                 self.touch_origin = None
                 self.ship.vy -= 1
