@@ -24,6 +24,7 @@ Joc d'esquivar asteroides fet amb pygame: pilotes una nau a través de tres nive
 | `M` | Al menú d'inici: mode infinit (sense final, la dificultat puja sola) |
 | `ESPAI` | Comença, continua o passa al nivell següent |
 | `ESC` | Surt de la pantalla actual |
+| `A`, `E`, `N`, `H`, `X` | Al Hall of Fame: totes les puntuacions o només Easy, Normal, Hard, Xtrem |
 | `I`, `C`, `H` | Al menú: instruccions, crèdits, Hall of Fame |
 | `E`, `N`, `H`, `X` | A la tria de dificultat: Easy, Normal, Hard, Xtrem |
 | (bonus) | Agafa l'escut (cercle blau: absorbeix un impacte) i el cor (una vida extra, màxim 4) |

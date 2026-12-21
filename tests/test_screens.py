@@ -81,6 +81,49 @@ class ScoresTest(ScreensTestCase):
         self.assertEqual(scores.top_scores(), [])
 
 
+class HallOfFameTest(ScreensTestCase):
+    def setUp(self):
+        super().setUp()
+        scores.save_score("EAS", 10, 0, 0, 0, difficulty="Easy")
+        scores.save_score("HAR", 30, 0, 0, 0, difficulty="Hard")
+        scores.save_score("HA2", 20, 0, 0, 0, difficulty="Hard")
+
+    def _visit(self, *keys):
+        screen = self.game.screens["Hall of fame"]
+        for key in keys:
+            self.press(key)
+        self.press(pg.K_ESCAPE)
+        asyncio.run(screen.run())
+        return screen
+
+    def test_shows_every_score_by_default(self):
+        self.assertEqual([e[0] for e in self._visit().top], ["HAR", "HA2", "EAS"])
+
+    def test_keys_filter_by_difficulty_and_a_shows_all(self):
+        self.assertEqual([e[0] for e in self._visit(pg.K_h).top], ["HAR", "HA2"])
+        self.assertEqual([e[0] for e in self._visit(pg.K_e).top], ["EAS"])
+        self.assertEqual(self._visit(pg.K_x).top, [])
+        self.assertEqual(len(self._visit(pg.K_h, pg.K_a).top), 3)
+
+    def test_filter_is_reset_on_each_visit(self):
+        self._visit(pg.K_h)
+        self.assertEqual(len(self._visit().top), 3)
+
+    def test_tap_on_a_filter_acts_like_its_key(self):
+        screen = self.game.screens["Hall of fame"]
+        _, key, _, rect = screen.filter_texts[3]  # Hard
+        pg.event.clear()
+        screen.on_click(rect.center)
+        posted = [e for e in pg.event.get() if e.type == pg.KEYDOWN]
+        self.assertEqual([e.key for e in posted], [pg.K_h])
+
+    def test_screen_draws_with_and_without_details(self):
+        scores.save_score("OLD", 5, 0, 0, 0)  # sense dificultat
+        self.stop_after(3)
+        with self.assertRaises(_Enough):
+            asyncio.run(self.game.screens["Hall of fame"].run())
+
+
 class MenuScreensTest(ScreensTestCase):
     def test_every_screen_draws_frames(self):
         scores.save_score("AAA", 100, 1, 2, 3)
@@ -117,6 +160,7 @@ class MenuScreensTest(ScreensTestCase):
         self.press(pg.K_ESCAPE)
         asyncio.run(self.game.screens["Score"].run())
         self.assertEqual(scores.top_scores(), [("ABC", 1234)])
+        self.assertEqual(scores.top_entries()[0][2:4], (self.game.state.difficulty, 0))
 
     def test_hall_of_fame_clears_with_delete(self):
         scores.save_score("A", 10, 0, 0, 0)

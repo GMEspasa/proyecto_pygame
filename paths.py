@@ -21,4 +21,10 @@ def open_score_db():
         '"score1" INTEGER, "score2" INTEGER, "score3" INTEGER, '
         'PRIMARY KEY("id" AUTOINCREMENT))'
     )
+    # Les bases antigues no tenen dificultat, data ni mode: s'hi afegeixen sense perdre les puntuacions.
+    existing = {row[1].lower() for row in conn.execute("PRAGMA table_info(score)")}
+    for column, definition in (("difficulty", "TEXT"), ("date", "TEXT"),
+                               ("endless", "INTEGER DEFAULT 0")):
+        if column not in existing:
+            conn.execute('ALTER TABLE "score" ADD COLUMN "{}" {}'.format(column, definition))
     return conn
