@@ -35,6 +35,8 @@ jobs:
       - run: pip install pygbag
       # Compila el joc a WebAssembly; el resultat queda a build/web.
       - run: python -m pygbag --build .
+      # Afegeix a la pàgina els controls tàctils (joystick, pausa i sortir) per al mòbil en vertical.
+      - run: python web/inject_controls.py build/web/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build/web
