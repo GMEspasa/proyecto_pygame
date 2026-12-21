@@ -457,6 +457,45 @@ class EndlessTest(ScreensTestCase):
         self.assertEqual(self.game.status, "End")  # sense vides, passa a escriure el nom
 
 
+class OrientationTest(ScreensTestCase):
+    def test_desktop_is_never_portrait(self):
+        self.assertFalse(self.game.read_portrait())
+
+    def test_rotate_hint_covers_the_screen_in_portrait(self):
+        self.game.portrait = True
+        self.game.screen.fill((255, 0, 0))
+        self.game.draw_rotate_hint()
+        self.assertEqual(self.game.screen.get_at((5, 5))[:3], (0, 0, 0))
+
+    def test_no_hint_in_landscape(self):
+        self.game.screen.fill((255, 0, 0))
+        self.game.draw_rotate_hint()
+        self.assertEqual(self.game.screen.get_at((5, 5))[:3], (255, 0, 0))
+
+    def test_menu_screens_show_the_hint_in_portrait(self):
+        self.game.read_portrait = lambda: True
+        pixels = []
+        real_flip = pg.display.flip
+
+        def flip():
+            pixels.append(self.game.screen.get_at((5, 5))[:3])
+            raise _Enough
+
+        pg.display.flip = flip
+        with self.assertRaises(_Enough):
+            asyncio.run(self.game.screens["Info"].run())
+        self.assertEqual(pixels, [(0, 0, 0)])
+
+    def test_game_pauses_by_itself_in_portrait(self):
+        screen = self.game.screens["Game"]
+        self.game.read_portrait = lambda: True
+        self.stop_after(5)
+        with self.assertRaises(_Enough):
+            asyncio.run(screen.run())
+        self.assertTrue(screen.paused)
+        self.assertEqual(screen.score_time, 1)
+
+
 class TouchTest(ScreensTestCase):
     def click(self, x, y):
         pg.event.post(pg.event.Event(pg.MOUSEBUTTONDOWN, pos=(x, y), button=1))

@@ -86,4 +86,4 @@ pygbag .
 
 Obre `http://localhost:8000` des del mòbil (o publica la carpeta `build/web`). En fusionar a `master`, el workflow `pages.yml` el publica a GitHub Pages (cal activar-ho a Settings > Pages > Source: GitHub Actions). Controls tàctils:
 arrossega el dit amunt i avall per moure la nau, toca el botó `II` per la pausa i `X` per sortir, i toca la pantalla per continuar o reiniciar el nivell. Als menús, toca el text de cada opció; al nom, hi ha un teclat en pantalla.
-El joc bonus de l'astronauta (nivell 3 Xtrem) encara només funciona amb teclat. El primer toc o clic activa els botons tàctils.
+En vertical el joc es pausa i demana de girar el mòbil. El joc bonus de l'astronauta (nivell 3 Xtrem) encara només funciona amb teclat. El primer toc o clic activa els botons tàctils.

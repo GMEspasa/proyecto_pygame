@@ -158,6 +158,9 @@ class PlayScreen:
         if any(event.type == pg.QUIT for event in events):
             self.game.quit()
         self.tap = False
+        self.game.update_orientation()
+        if self.game.portrait and not self.paused:
+            self.toggle_pause()  # en vertical no es juga: s'atura fins que es giri el mòbil
         if not pg.mouse.get_pressed()[0]:
             self.touch_origin = None  # el proper toc fixa un origen nou
         for event in events:
@@ -403,4 +406,5 @@ class PlayScreen:
                       random.randint(-SHAKE_AMPLITUDE, SHAKE_AMPLITUDE))
             screen.blit(screen.copy(), offset)
 
+        game.draw_rotate_hint()
         pg.display.flip()
