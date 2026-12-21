@@ -69,7 +69,7 @@ class NameInputScreen(Screen):
         spots = super().hotspots()
         spots.append((self.game.next_text.get_rect(topleft=(400, 650)), pg.K_SPACE, ""))
         # El teclat en pantalla només respon quan es veu (després del primer toc).
-        if self.game.touch_mode:
+        if self.game.tap_mode:
             spots.append((DELETE_RECT, pg.K_DELETE, ""))
             for rect, char, _ in self.keyboard:
                 spots.append((rect, ord(char.lower()) if char.isascii() else 0, char))
@@ -95,7 +95,7 @@ class NameInputScreen(Screen):
             (game.escape_text, (900, 20)),
             (game.next_text, (400, 650)),
         ])
-        if game.touch_mode:
+        if game.tap_mode:
             self.draw_keyboard()
         else:
             game.screen.blits([(game.delete_text, (800, 500)), (self.text_accepted, (300, 500))])
@@ -150,6 +150,7 @@ class ScoreScreen(RankingScreen):
     def __init__(self, game):
         super().__init__(game)
         self.sound = load_sound("sounds/pax10.wav")
+        self.unlocked_text = game.font.render("eXtrem difficulty unlocked!", True, COLOR_START)
 
     def enter(self):
         state = self.game.state
@@ -161,10 +162,13 @@ class ScoreScreen(RankingScreen):
 
     def leave(self):
         pg.mixer.stop()
+        self.game.state.xtrem_just_unlocked = False
 
     def draw(self):
         game = self.game
         self.draw_ranking()
+        if game.state.xtrem_just_unlocked:
+            game.screen.blit(self.unlocked_text, (400, 200))
         game.draw_text("Congratulations {}, your score is: {}".format(
             game.state.name, game.state.all_score), 300, 150, COLOR_SCORE)
         self.draw_top()

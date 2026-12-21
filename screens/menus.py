@@ -1,9 +1,10 @@
 """Pantalles de menú: inici, dificultat, instruccions i crèdits."""
 import pygame as pg
 
+import progress
 from assets import load_image, load_sound
 from config import (COLOR_EASY, COLOR_HARD, COLOR_NORMAL, COLOR_SCORE, COLOR_START,
-                    COLOR_XTREM, VOLUME)
+                    COLOR_LOCKED, COLOR_XTREM, VOLUME)
 from screens.base import Screen
 
 
@@ -83,8 +84,13 @@ class DifficultyScreen(Screen):
             (pg.K_x, "Xtrem", "<X> - eXtrem", COLOR_XTREM, (800, 420)),
         ]
         self.option_texts = [font.render(text, True, color) for _, _, text, color, _ in self.options]
+        # L'Xtrem es desbloqueja en passar-se el Difícil: mentrestant es veu en gris amb una pista.
+        self.locked_text = font.render("<X> - eXtrem (locked)", True, COLOR_LOCKED)
+        self.locked_hint = game.font_mini.render("Finish Hard to unlock", True, COLOR_LOCKED)
+        self.xtrem_unlocked = True
 
     def enter(self):
+        self.xtrem_unlocked = progress.is_xtrem_unlocked()
         pg.mixer.set_num_channels(1)
         self.sound.set_volume(VOLUME)
         self.sound.play(-1)
@@ -92,7 +98,7 @@ class DifficultyScreen(Screen):
     def on_key(self, event):
         super().on_key(event)
         for key, difficulty, *_ in self.options:
-            if event.key == key:
+            if event.key == key and (difficulty != "Xtrem" or self.xtrem_unlocked):
                 self.game.state.difficulty = difficulty
                 self.finish("Game")
 
@@ -113,7 +119,11 @@ class DifficultyScreen(Screen):
             (self.title, (450, 100)),
         ])
         for text, option in zip(self.option_texts, self.options):
-            screen.blit(text, option[4])
+            if option[1] == "Xtrem" and not self.xtrem_unlocked:
+                screen.blit(self.locked_text, option[4])
+                screen.blit(self.locked_hint, (option[4][0], option[4][1] + 55))
+            else:
+                screen.blit(text, option[4])
 
 
 INFO_LINES = [

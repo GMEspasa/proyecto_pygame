@@ -62,6 +62,11 @@ class Game:
         self.screen.blit(self.font.render(str(text), True, color), (x, y))
 
     @property
+    def tap_mode(self):
+        """Si cal mostrar textos i teclat tàctils: s'ha tocat el canvas o la pàgina té els seus controls."""
+        return self.touch_mode or self.page_controls
+
+    @property
     def escape_text(self):
         """El text de sortir, que no té sentit quan els controls són a la pàgina."""
         return self._no_text if self.page_controls else self._escape_text

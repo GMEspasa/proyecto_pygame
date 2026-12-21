@@ -6,11 +6,12 @@ import sys
 
 import pygame as pg
 
+import progress
 from assets import load_image, load_sound
 from config import (COLOR_SCORE, COLOR_SCORE2, DIFFICULTY_MULTIPLIER, FPS, LEVELS,
                     LIVES_BONUS, MAX_LIVES, POWERUP_INTERVAL, SCREEN_SIZE, SPECIAL_ENEMY_CHANCE,
                     SHAKE_FRAMES, STAR_COUNT,
-                    ENDLESS_DEATH_FRAMES, ENDLESS_MAX_RAMP, ENDLESS_RAMP_FRAMES,
+                    DEATH_FRAMES, ENDLESS_MAX_RAMP, ENDLESS_RAMP_FRAMES,
                     TOUCH_EXIT_RECT, TOUCH_PAUSE_RECT, SPAWN_INTERVAL, VOLUME, WIN_SCORE_PER_LEVEL)
 from sprites import (Astronaut, ChaserEnemy, CometEnemy, Enemy, EnemyBonus, Planet, PowerUp,
                      SpaceShip, ZigzagEnemy)
@@ -122,6 +123,10 @@ class PlayScreen(PlayInputMixin, PlayRenderMixin):
             self.render()
             await asyncio.sleep(0)  # cedeix el control al navegador (pygbag)
 
+        if state.level == 4 and not state.endless and state.difficulty in ("Hard", "Xtrem"):
+            # Passar-se el Difícil desbloqueja l'Xtrem per sempre.
+            if not progress.is_xtrem_unlocked() and progress.unlock_xtrem():
+                state.xtrem_just_unlocked = True
         if state.level == 4:
             game.status = "End"
         elif state.level == 5:
@@ -200,11 +205,11 @@ class PlayScreen(PlayInputMixin, PlayRenderMixin):
 
         restart = (state.collision_count > 0 and state.lives >= 1
                    and (pg.key.get_pressed()[pg.K_r] or self.tap))
-        if state.endless and state.collision_count > 0 and state.lives < 1:
-            # Sense vides: es veu l'explosió i es passa a escriure el nom.
+        if state.collision_count > 0 and state.lives < 1:
+            # Sense vides: es veu l'explosió i la partida s'acaba (nom al mode infinit, game over als altres).
             self.death_frames += 1
-            if self.death_frames >= ENDLESS_DEATH_FRAMES:
-                state.level = 4
+            if self.death_frames >= DEATH_FRAMES:
+                state.level = 4 if state.endless else 5
                 restart = True
         self.score_text = self.game.font.render(str(self.score_time), True, COLOR_SCORE)
         return restart

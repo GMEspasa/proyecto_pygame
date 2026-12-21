@@ -42,17 +42,17 @@ class PlayRenderMixin:
             screen.blit(self.level_names[level], (550, 20))
 
         if won:
-            screen.blit(self.next_text_touch if game.touch_mode else game.next_text, (400, 650))
+            screen.blit(self.next_text_touch if game.tap_mode else game.next_text, (400, 650))
             if level == 3 and state.difficulty == "Xtrem":
                 bonus = game.font.render(str(state.bonus_score), True, COLOR_SCORE)
                 screen.blit(bonus, (150, 60))
         if state.collision_count > 0 and state.lives >= 1:
-            screen.blit(self.restart_text_touch if game.touch_mode else self.restart_text, (500, 500))
+            screen.blit(self.restart_text_touch if game.tap_mode else self.restart_text, (500, 500))
         if game.touch_mode and not game.page_controls:
             screen.blit(self.pause_button, self.pause_button.get_rect(center=self.pause_rect.center))
             screen.blit(self.exit_button, self.exit_button.get_rect(center=self.exit_rect.center))
         if self.paused:
-            screen.blit(self.pause_text_touch if game.touch_mode else self.pause_text, (400, 330))
+            screen.blit(self.pause_text_touch if game.tap_mode else self.pause_text, (400, 330))
         elif self.shake > 0:
             # Tremolor: es desplaça el fotograma ja dibuixat uns píxels.
             self.shake -= 1

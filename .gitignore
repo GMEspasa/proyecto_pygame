@@ -10,3 +10,4 @@ data/*.db
 data/*.db-journal
 playtest/
 .coverage
+data/progress.json

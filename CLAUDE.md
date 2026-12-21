@@ -6,7 +6,7 @@ Joc d'esquivar asteroides amb pygame, projecte del Bootcamp 0 de Keepcoding (202
 
 - Joc: `python main.py` (funciona des de qualsevol directori; les rutes vénen de `paths.py`).
 - Prova de fum, sense pantalla ni so: `python -m unittest discover -s tests -v`. Fer-la córrer abans de dir que una cosa funciona. La CI també mesura la cobertura (`coverage run -m unittest discover -s tests`, mínim 90 %).
-- Partides simulades: `python tools/playtest_bot.py [carpeta]` juga els 3 nivells, les 4 dificultats, el bonus Xtrem i el mode infinit amb un bot; desa captures i `report.txt` (tarda uns minuts).
+- Partides simulades: `python tools/playtest_bot.py [carpeta]` (amb `BOT_REACTION`/`BOT_HORIZON` el bot és més o menys hàbil) juga els 3 nivells, les 4 dificultats, el bonus Xtrem i el mode infinit amb un bot; desa captures i `report.txt` (tarda uns minuts).
 - `requirements.txt` demana `pygame>=2.0` (1.9.6 no s'instal·la amb Python 3.13).
 
 ## Estructura
@@ -14,7 +14,7 @@ Joc d'esquivar asteroides amb pygame, projecte del Bootcamp 0 de Keepcoding (202
 - `main.py`: classe `Game` (finestra, fonts, textos compartits) i `main_loop`, que executa la pantalla de `self.screens[self.status]`.
 - `screens/`: una classe per pantalla. `base.py` (`Screen`, bucle comú), `menus.py` (inici, dificultat, instruccions, crèdits), `end.py` (game over, nom, puntuació, Hall of Fame), `play.py` (`PlayScreen`, un nivell per `run`), amb l'entrada a `play_input.py` i el dibuix a `play_render.py` (mixins).
 - `state.py`: `GameState`, estat de la partida compartit entre pantalles. `config.py`: constants i taules de nivells. `scores.py`: SQLite. `assets.py`: càrrega de recursos amb memòria cau.
-- `paths.py`: rutes de recursos i obertura de la base de dades (la crea si falta).
+- `paths.py`: rutes de recursos i obertura de la base de dades (la crea si falta). `progress.py`: l'Xtrem es desbloqueja en passar-se el Difícil (`data/progress.json` a l'escriptori, `localStorage` a la web).
 - `sprites.py`: `SpaceShip`, `Enemy`, `Planet`, `Astronaut`, `EnemyBonus`.
 - `resources/`: imatges, sons, tipografia. `data/score.db`: SQLite local (ignorat per git, es crea sola en desar la primera puntuació), taula `score`.
 - `docs/DEUTE-TECNIC.md`: inventari de deute i punt de partida del pla de la Fase 1.

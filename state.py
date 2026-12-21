@@ -16,3 +16,4 @@ class GameState:
         self.all_score = 0
         self.name = " "
         self.win_score = 0  # puntuació que cal assolir per acabar el nivell
+        self.xtrem_just_unlocked = False  # s'acaba de desbloquejar l'Xtrem (es diu a la pantalla de puntuació)
