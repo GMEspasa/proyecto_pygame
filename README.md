@@ -10,7 +10,7 @@ Joc d'esquivar asteroides fet amb pygame: pilotes una nau a través de tres nive
 - Cada nivell s'acaba en arribar a la puntuació de victòria: la nau aterra al planeta i amb `ESPAI` passes al nivell següent.
 - Hi ha quatre dificultats (Easy, Normal, Hard, Xtrem). Com més alta, més enemics i més puntuació per guanyar.
 - Al nivell 3 en Xtrem hi ha un joc bonus: un astronauta que has de moure per recollir extraterrestres.
-- En acabar, escrius el teu nom i la puntuació es desa al Hall of Fame (SQLite, `data/score.db`).
+- En acabar, escrius el teu nom i la puntuació es desa al Hall of Fame (SQLite, `data/score.db`, que es crea sola i no es versiona).
 
 ![Partida al nivell Braxis](docs/img/play.jpg)
 

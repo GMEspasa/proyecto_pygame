@@ -1,0 +1,12 @@
+[run]
+source = .
+omit =
+    tests/*
+    tools/*
+    web/*
+    venv/*
+    build/*
+
+[report]
+show_missing = True
+skip_covered = False
