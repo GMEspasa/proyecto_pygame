@@ -8,6 +8,12 @@ from screens.base import Screen
 
 ACCEPTED_KEYS = "ABCDEFGHIJKLMNÑOPQRSTUVWXYZ0123456789"
 
+# Teclat en pantalla (només amb tàctil): 13 tecles per fila.
+KEYBOARD_COLUMNS = 13
+KEYBOARD_ORIGIN = (120, 360)
+KEY_SIZE = (80, 52)
+DELETE_RECT = pg.Rect(700, 545, 150, 50)
+
 
 class GameOverScreen(Screen):
     timeout_ms = 20000
@@ -47,9 +53,24 @@ class NameInputScreen(Screen):
         super().__init__(game)
         self.background = load_image("images/fondo_info.jpg")
         self.text_accepted = game.font_mini.render("Enter only numbers and letters", True, COLOR_START)
+        self.keyboard = []
+        for i, char in enumerate(ACCEPTED_KEYS):
+            x = KEYBOARD_ORIGIN[0] + (i % KEYBOARD_COLUMNS) * KEY_SIZE[0]
+            y = KEYBOARD_ORIGIN[1] + (i // KEYBOARD_COLUMNS) * KEY_SIZE[1]
+            self.keyboard.append((pg.Rect(x, y, KEY_SIZE[0] - 4, KEY_SIZE[1] - 4), char,
+                                  game.font_small.render(char, True, COLOR_START)))
+        self.delete_button = game.font_small.render("DEL", True, COLOR_START)
 
     def enter(self):
         self.game.state.name = ""
+
+    def hotspots(self):
+        spots = super().hotspots()
+        spots.append((self.game.next_text.get_rect(topleft=(400, 650)), pg.K_SPACE, ""))
+        spots.append((DELETE_RECT, pg.K_DELETE, ""))
+        for rect, char, _ in self.keyboard:
+            spots.append((rect, ord(char.lower()) if char.isascii() else 0, char))
+        return spots
 
     def on_key(self, event):
         state = self.game.state
@@ -70,11 +91,21 @@ class NameInputScreen(Screen):
             (self.background, (0, 0)),
             (game.escape_text, (900, 20)),
             (game.next_text, (400, 650)),
-            (game.delete_text, (800, 500)),
-            (self.text_accepted, (300, 500)),
         ])
+        if game.touch_mode:
+            self.draw_keyboard()
+        else:
+            game.screen.blits([(game.delete_text, (800, 500)), (self.text_accepted, (300, 500))])
         game.draw_text("Please enter your name", 450, 170, COLOR_SCORE)
         game.draw_text(game.state.name, 590, 300, COLOR_SCORE2)
+
+    def draw_keyboard(self):
+        screen = self.game.screen
+        for rect, _, text in self.keyboard:
+            pg.draw.rect(screen, COLOR_START, rect, 2)
+            screen.blit(text, text.get_rect(center=rect.center))
+        pg.draw.rect(screen, COLOR_SCORE2, DELETE_RECT, 2)
+        screen.blit(self.delete_button, self.delete_button.get_rect(center=DELETE_RECT.center))
 
 
 class RankingScreen(Screen):

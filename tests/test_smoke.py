@@ -2,6 +2,7 @@
 
 Executar des de l'arrel del repo:  python -m unittest discover -s tests -v
 """
+import asyncio
 import os
 import subprocess
 import sys
@@ -50,14 +51,14 @@ class SmokeTest(unittest.TestCase):
     def test_start_screen(self):
         game = self._game()
         with self.assertRaises(_Enough):
-            game.screens["Start"].run()
+            asyncio.run(game.screens["Start"].run())
         self.assertEqual(self.frames, 30)
 
     def test_level_1_play(self):
         game = self._game()
         game.state.difficulty = "Easy"
         with self.assertRaises(_Enough):
-            game.screens["Game"].run()
+            asyncio.run(game.screens["Game"].run())
         self.assertEqual(self.frames, 30)
 
 
@@ -67,7 +68,7 @@ class PathsTest(unittest.TestCase):
         code = (
             "import sys; sys.path.insert(0, %r); import pygame as pg; pg.init(); "
             "import main; g = main.Game(); "
-            "pg.display.flip = lambda: sys.exit(0); g.screens['Start'].run()" % ROOT
+            "pg.display.flip = lambda: sys.exit(0); import asyncio; asyncio.run(g.screens['Start'].run())" % ROOT
         )
         env = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
         with tempfile.TemporaryDirectory() as tmp:

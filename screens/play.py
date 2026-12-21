@@ -1,12 +1,15 @@
 """Pantalla de partida: un nivell per execució de `run`."""
+import asyncio
 import random
+import sys
 
 import pygame as pg
 
 from assets import load_image, load_sound
 from config import (COLOR_SCORE, COLOR_SCORE2, DIFFICULTY_MULTIPLIER, FPS, LEVELS,
                     LIVES_BONUS, MAX_LIVES, POWERUP_INTERVAL, SCREEN_SIZE, SPECIAL_ENEMY_CHANCE,
-                    SHAKE_AMPLITUDE, SHAKE_FRAMES, STAR_COUNT, SPAWN_INTERVAL, VOLUME, WIN_SCORE_PER_LEVEL)
+                    SHAKE_AMPLITUDE, SHAKE_FRAMES, STAR_COUNT,
+                    TOUCH_EXIT_RECT, TOUCH_MAX_SPEED, TOUCH_PAUSE_RECT, SPAWN_INTERVAL, VOLUME, WIN_SCORE_PER_LEVEL)
 from sprites import (Astronaut, ChaserEnemy, CometEnemy, Enemy, EnemyBonus, Planet, PowerUp,
                      SpaceShip, ZigzagEnemy)
 
@@ -19,6 +22,11 @@ class PlayScreen:
         self.lives_image = load_image("images/lives.png")
         self.restart_text = game.font.render("<R> - Restart level", True, COLOR_SCORE)
         self.pause_text = game.font.render("PAUSE - <P> to continue", True, COLOR_SCORE)
+        self.pause_text_touch = game.font.render("PAUSE - tap II to continue", True, COLOR_SCORE)
+        self.pause_rect = pg.Rect(TOUCH_PAUSE_RECT)
+        self.exit_rect = pg.Rect(TOUCH_EXIT_RECT)
+        self.pause_button = game.font.render("II", True, COLOR_SCORE)
+        self.exit_button = game.font.render("X", True, COLOR_SCORE2)
         self.level_names = {n: game.font.render(data["name"], True, COLOR_SCORE)
                             for n, data in LEVELS.items()}
         self.level_music = {n: load_sound(data["music"]) for n, data in LEVELS.items()}
@@ -26,11 +34,13 @@ class PlayScreen:
         self.score_text = game.font.render("0", True, COLOR_SCORE)
         self.pickup_sound = load_sound("sounds/ping.wav")
 
-    def run(self):
+    async def run(self):
         game = self.game
         state = game.state
         self.score_time = 1
         self.paused = False
+        self.tap = False
+        self.exit_requested = False
         self.powerup_time = POWERUP_INTERVAL[FPS]
         self.shake = 0
         # Generador propi: les estrelles no toquen la seqüència aleatòria del joc.
@@ -43,6 +53,8 @@ class PlayScreen:
 
         pg.mixer.set_num_channels(3)
         self.clock = pg.time.Clock()
+        # Al navegador no es pot fer espera activa.
+        tick = self.clock.tick if sys.platform == "emscripten" else self.clock.tick_busy_loop
 
         self.ship = SpaceShip(100, 350)
         self.astronaut = Astronaut(660, 350)
@@ -58,16 +70,17 @@ class PlayScreen:
         finished = False
         while not finished:
             self.handle_input()
-            self.clock.tick_busy_loop(FPS)  # més precís però gasta més CPU
+            tick(FPS)  # `tick_busy_loop` és més precís però gasta més CPU
 
             if self.paused:
                 # En pausa no s'avança res; només es pot reprendre o sortir amb ESC.
-                if pg.key.get_pressed()[pg.K_ESCAPE]:
+                if pg.key.get_pressed()[pg.K_ESCAPE] or self.exit_requested:
                     pg.mixer.stop()
                     state.collision_count = 0
                     state.level = 5
                     finished = True
                 self.render()
+                await asyncio.sleep(0)
                 continue
 
             if self.score_time != state.win_score:
@@ -78,7 +91,7 @@ class PlayScreen:
 
             if self.score_time == state.win_score:
                 self.update_landing()
-                if pg.key.get_pressed()[pg.K_SPACE]:
+                if pg.key.get_pressed()[pg.K_SPACE] or self.tap:
                     state.level += 1
                     pg.mixer.stop()
                     finished = True
@@ -88,12 +101,13 @@ class PlayScreen:
             self.all_sprites.update(*SCREEN_SIZE)
             self.update_scores()
 
-            if pg.key.get_pressed()[pg.K_ESCAPE]:
+            if pg.key.get_pressed()[pg.K_ESCAPE] or self.exit_requested:
                 pg.mixer.stop()
                 state.collision_count = 0
                 state.level = 5
                 finished = True
             self.render()
+            await asyncio.sleep(0)  # cedeix el control al navegador (pygbag)
 
         if state.level == 4:
             game.status = "End"
@@ -133,9 +147,12 @@ class PlayScreen:
         events = pg.event.get()
         if any(event.type == pg.QUIT for event in events):
             self.game.quit()
+        self.tap = False
         for event in events:
             if event.type == pg.KEYDOWN and event.key == pg.K_p:
                 self.toggle_pause()
+            elif event.type == pg.MOUSEBUTTONDOWN:
+                self.handle_tap(event.pos)
         if self.paused:
             return
 
@@ -143,6 +160,10 @@ class PlayScreen:
         if self.score_time != state.win_score:
             if state.collision_count >= 1:
                 self.ship.vy = 0
+            elif self.game.touch_mode and pg.mouse.get_pressed()[0]:
+                # La nau segueix el dit en vertical, amb una velocitat màxima.
+                offset = (pg.mouse.get_pos()[1] - self.ship.rect.centery) // 3
+                self.ship.vy = max(-TOUCH_MAX_SPEED, min(TOUCH_MAX_SPEED, offset))
             elif keys[pg.K_w]:
                 self.ship.vy -= 1
             elif keys[pg.K_s]:
@@ -164,6 +185,16 @@ class PlayScreen:
             else:
                 self.astronaut.vy = 0
                 self.astronaut.vx = 0
+
+    def handle_tap(self, pos):
+        """Un toc: botons de pausa i sortir, o bé "continua" / "reinicia" segons l'estat."""
+        self.game.touch_mode = True
+        if self.pause_rect.collidepoint(pos):
+            self.toggle_pause()
+        elif self.exit_rect.collidepoint(pos):
+            self.exit_requested = True
+        else:
+            self.tap = True
 
     def toggle_pause(self):
         """Posa o treu la pausa; els sons s'aturen i es reprenen on eren."""
@@ -213,7 +244,7 @@ class PlayScreen:
             state.lives -= 1
 
         restart = (state.collision_count > 0 and state.lives >= 1
-                   and pg.key.get_pressed()[pg.K_r])
+                   and (pg.key.get_pressed()[pg.K_r] or self.tap))
         self.score_text = self.game.font.render(str(self.score_time), True, COLOR_SCORE)
         return restart
 
@@ -318,8 +349,11 @@ class PlayScreen:
                 screen.blit(bonus, (150, 60))
         if state.collision_count > 0 and state.lives >= 1:
             screen.blit(self.restart_text, (500, 500))
+        if game.touch_mode:
+            screen.blit(self.pause_button, self.pause_button.get_rect(center=self.pause_rect.center))
+            screen.blit(self.exit_button, self.exit_button.get_rect(center=self.exit_rect.center))
         if self.paused:
-            screen.blit(self.pause_text, (440, 330))
+            screen.blit(self.pause_text_touch if game.touch_mode else self.pause_text, (400, 330))
         elif self.shake > 0:
             # Tremolor: es desplaça el fotograma ja dibuixat uns píxels.
             self.shake -= 1

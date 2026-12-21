@@ -72,3 +72,16 @@ Per veure exactament com era el joc abans de l'assistència d'IA: `git checkout 
 ## Autor ✒️
 
 * **Genís Moix** - *Proyecto final* - [GCatSword](https://github.com/GCatSword)
+
+## Mòbil (navegador)
+
+El joc es pot empaquetar per al navegador amb [pygbag](https://github.com/pygame-web/pygbag) (WebAssembly):
+
+```
+pip install pygbag
+pygbag .
+```
+
+Obre `http://localhost:8000` des del mòbil (o publica la carpeta `build/web`). Controls tàctils:
+arrossega el dit amunt i avall per moure la nau, toca el botó `II` per la pausa i `X` per sortir, i toca la pantalla per continuar o reiniciar el nivell. Als menús, toca el text de cada opció; al nom, hi ha un teclat en pantalla.
+El joc bonus de l'astronauta (nivell 3 Xtrem) encara només funciona amb teclat. El primer toc o clic activa els botons tàctils.

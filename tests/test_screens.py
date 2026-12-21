@@ -1,4 +1,5 @@
 """Proves de les pantalles, la puntuació i el flux entre nivells (sense pantalla ni so)."""
+import asyncio
 import os
 import sys
 import tempfile
@@ -89,20 +90,20 @@ class MenuScreensTest(ScreensTestCase):
             with self.subTest(status=status):
                 self.stop_after(5)
                 with self.assertRaises(_Enough):
-                    self.game.screens[status].run()
+                    asyncio.run(self.game.screens[status].run())
 
     def test_start_then_difficulty(self):
         self.press(pg.K_SPACE)
-        self.game.screens["Start"].run()
+        asyncio.run(self.game.screens["Start"].run())
         self.assertEqual(self.game.status, "Difficulty")
         self.press(pg.K_x)
-        self.game.screens["Difficulty"].run()
+        asyncio.run(self.game.screens["Difficulty"].run())
         self.assertEqual(self.game.status, "Game")
         self.assertEqual(self.game.state.difficulty, "Xtrem")
 
     def test_escape_returns_to_start(self):
         self.press(pg.K_ESCAPE)
-        self.game.screens["Difficulty"].run()
+        asyncio.run(self.game.screens["Difficulty"].run())
         self.assertEqual(self.game.status, "Start")
 
     def test_name_and_score_are_saved(self):
@@ -111,17 +112,17 @@ class MenuScreensTest(ScreensTestCase):
         state.level_scores = [1, 2, 3]
         for key in (pg.K_a, pg.K_b, pg.K_c, pg.K_d, pg.K_SPACE):
             self.press(key)
-        self.game.screens["End"].run()
+        asyncio.run(self.game.screens["End"].run())
         self.assertEqual(state.name, "ABC")  # només 3 caràcters
         self.assertEqual(self.game.status, "Score")
         self.press(pg.K_ESCAPE)
-        self.game.screens["Score"].run()
+        asyncio.run(self.game.screens["Score"].run())
         self.assertEqual(scores.top_scores(), [("ABC", 1234)])
 
     def test_hall_of_fame_clears_with_delete(self):
         scores.save_score("A", 10, 0, 0, 0)
         self.press(pg.K_DELETE)
-        self.game.screens["Hall of fame"].run()
+        asyncio.run(self.game.screens["Hall of fame"].run())
         self.assertEqual(scores.top_scores(), [])
 
 
@@ -134,7 +135,7 @@ class RobustnessTest(ScreensTestCase):
         self.press(pg.K_KP1, "1")
         self.press(pg.K_COMMA, ",")
         self.press(pg.K_SPACE)
-        self.game.screens["End"].run()
+        asyncio.run(self.game.screens["End"].run())
         self.assertEqual(self.game.state.name, "Ñ1")
 
     def test_timer_is_stopped_when_a_screen_exits(self):
@@ -143,7 +144,7 @@ class RobustnessTest(ScreensTestCase):
         pg.time.set_timer = lambda *args: (calls.append(args), original(*args))
         self.addCleanup(setattr, pg.time, "set_timer", original)
         self.press(pg.K_ESCAPE)
-        self.game.screens["Game over"].run()  # té sortida automàtica
+        asyncio.run(self.game.screens["Game over"].run())  # té sortida automàtica
         self.assertEqual(calls, [(TIMER_EVENT, 20000), (TIMER_EVENT, 0)])
 
     def test_database_is_created_when_missing(self):
@@ -163,14 +164,14 @@ class RobustnessTest(ScreensTestCase):
         os.makedirs(paths.DB_PATH)
         self.stop_after(3)
         with self.assertLogs("scores", "WARNING"), self.assertRaises(_Enough):
-            self.game.screens["Score"].run()
+            asyncio.run(self.game.screens["Score"].run())
 
     def test_ship_moves_only_while_key_is_held(self):
         screen = self.game.screens["Game"]
         self.stop_after(3)
         pg.key.get_pressed = lambda: _Keys(pg.K_w)
         with self.assertRaises(_Enough):
-            screen.run()
+            asyncio.run(screen.run())
         self.assertEqual(screen.ship.vy, -3)  # accelera un punt per fotograma mentre es prem
         pg.key.get_pressed = lambda: _Keys()
         screen.handle_input()
@@ -183,14 +184,14 @@ class PlayTest(ScreensTestCase):
         self.game.state.difficulty = "Normal"
         self.stop_after(2)
         with self.assertRaises(_Enough):
-            self.game.screens["Game"].run()
+            asyncio.run(self.game.screens["Game"].run())
         self.assertEqual(self.game.state.win_score, 2800)
 
     def test_finishing_a_level_moves_to_the_next(self):
         play_module.WIN_SCORE_PER_LEVEL = {60: 1}  # es guanya al primer fotograma
         self.addCleanup(setattr, play_module, "WIN_SCORE_PER_LEVEL", {30: 1000, 60: 2000, 120: 4000})
         pg.key.get_pressed = lambda: _Keys(pg.K_SPACE)
-        self.game.screens["Game"].run()
+        asyncio.run(self.game.screens["Game"].run())
         self.assertEqual(self.game.state.level, 2)
         self.assertEqual(self.game.status, "Game")
 
@@ -199,12 +200,12 @@ class PlayTest(ScreensTestCase):
         self.addCleanup(setattr, play_module, "WIN_SCORE_PER_LEVEL", {30: 1000, 60: 2000, 120: 4000})
         pg.key.get_pressed = lambda: _Keys(pg.K_SPACE)
         for _ in range(3):
-            self.game.screens["Game"].run()
+            asyncio.run(self.game.screens["Game"].run())
         self.assertEqual(self.game.status, "End")
 
     def test_escape_abandons_the_game(self):
         pg.key.get_pressed = lambda: _Keys(pg.K_ESCAPE)
-        self.game.screens["Game"].run()
+        asyncio.run(self.game.screens["Game"].run())
         self.assertEqual(self.game.status, "Game over")
 
     def test_after_finishing_it_restarts_at_level_1(self):
@@ -212,7 +213,7 @@ class PlayTest(ScreensTestCase):
         self.game.state.lives = 1
         self.stop_after(2)
         with self.assertRaises(_Enough):
-            self.game.screens["Game"].run()
+            asyncio.run(self.game.screens["Game"].run())
         self.assertEqual((self.game.state.level, self.game.state.lives), (1, 3))
 
     def test_new_game_does_not_keep_scores_of_the_previous_one(self):
@@ -220,7 +221,7 @@ class PlayTest(ScreensTestCase):
         state.level = 4
         state.level_scores = [1500, 2000, 3000]
         pg.key.get_pressed = lambda: _Keys(pg.K_ESCAPE)
-        self.game.screens["Game"].run()
+        asyncio.run(self.game.screens["Game"].run())
         self.assertEqual(state.level_scores[1:], [0, 0])
         self.assertLess(state.all_score, 1000)
 
@@ -229,7 +230,7 @@ class PlayTest(ScreensTestCase):
         self.stop_after(6)
         self.press(pg.K_p)
         with self.assertRaises(_Enough):
-            screen.run()
+            asyncio.run(screen.run())
         self.assertTrue(screen.paused)
         self.assertEqual(screen.score_time, 1)  # la puntuació no avança en pausa
         self.assertEqual(len(screen.enemies), 0)
@@ -240,7 +241,7 @@ class PlayTest(ScreensTestCase):
         self.press(pg.K_p)
         self.press(pg.K_p)
         with self.assertRaises(_Enough):
-            screen.run()
+            asyncio.run(screen.run())
         self.assertFalse(screen.paused)
         self.assertGreater(screen.score_time, 1)
 
@@ -248,7 +249,7 @@ class PlayTest(ScreensTestCase):
         screen = self.game.screens["Game"]
         self.press(pg.K_p)
         pg.key.get_pressed = lambda: _Keys(pg.K_ESCAPE)
-        screen.run()
+        asyncio.run(screen.run())
         self.assertEqual(self.game.status, "Game over")
 
     def test_shield_absorbs_one_hit(self):
@@ -269,7 +270,7 @@ class PlayTest(ScreensTestCase):
         screen.update_play = update_play
         self.stop_after(3)
         with self.assertRaises(_Enough):
-            screen.run()
+            asyncio.run(screen.run())
         self.assertFalse(state.shield)
         self.assertEqual((state.collision_count, state.lives), (0, 3))
         self.assertFalse(screen._enemy.alive() and screen._enemy in screen.enemies)
@@ -292,7 +293,7 @@ class PlayTest(ScreensTestCase):
         screen.update_powerups = update_powerups
         self.stop_after(3)
         with self.assertRaises(_Enough):
-            screen.run()
+            asyncio.run(screen.run())
         self.assertEqual(state.lives, 4)
 
     def test_collision_starts_a_screen_shake_that_ends(self):
@@ -311,7 +312,7 @@ class PlayTest(ScreensTestCase):
         screen.update_play = update_play
         self.stop_after(60)
         with self.assertRaises(_Enough):
-            screen.run()
+            asyncio.run(screen.run())
         self.assertEqual(state.collision_count > 0, True)
         self.assertEqual(screen.shake, 0)  # han passat més fotogrames que el tremolor
 
@@ -319,9 +320,61 @@ class PlayTest(ScreensTestCase):
         screen = self.game.screens["Game"]
         self.stop_after(30)
         with self.assertRaises(_Enough):
-            screen.run()
+            asyncio.run(screen.run())
         for x, y, speed in screen.stars:
             self.assertTrue(0 <= x < 1280 and 0 <= y < 720)
+
+
+class TouchTest(ScreensTestCase):
+    def click(self, x, y):
+        pg.event.post(pg.event.Event(pg.MOUSEBUTTONDOWN, pos=(x, y), button=1))
+
+    def test_tap_on_menu_option_acts_like_its_key(self):
+        screen = self.game.screens["Start"]
+        self.click(500, 570)  # primera opció, un cop el text ha acabat de pujar
+        screen.update = lambda: setattr(screen, "y", 0)
+        self.stop_after(6)
+        asyncio.run(screen.run())
+        self.assertEqual(self.game.status, "Difficulty")
+        self.assertTrue(self.game.touch_mode)
+
+    def test_tap_on_escape_text_exits_a_screen(self):
+        self.click(950, 40)
+        asyncio.run(self.game.screens["Info"].run())
+        self.assertEqual(self.game.status, "Start")
+
+    def test_on_screen_keyboard_types_a_name(self):
+        screen = self.game.screens["End"]
+        x0, y0 = 120, 360
+        for index in (0, 1, 2):  # A, B, C
+            self.click(x0 + 80 * index + 10, y0 + 10)
+        self.click(500, 660)  # "continua"
+        asyncio.run(screen.run())
+        self.assertEqual(self.game.state.name, "ABC")
+        self.assertEqual(self.game.status, "Score")
+
+    def test_ship_follows_the_finger_and_buttons_work(self):
+        screen = self.game.screens["Game"]
+        pg.mouse.get_pressed = lambda *a, **k: (True, False, False)
+        pg.mouse.get_pos = lambda: (300, 600)
+        self.addCleanup(setattr, pg.mouse, "get_pressed", pg.mouse.get_pressed)
+        self.game.touch_mode = True
+        self.stop_after(30)
+        with self.assertRaises(_Enough):
+            asyncio.run(screen.run())
+        self.assertGreater(screen.ship.rect.centery, 400)
+
+    def test_pause_and_exit_buttons(self):
+        screen = self.game.screens["Game"]
+        self.click(1230, 30)  # pausa
+        self.stop_after(4)
+        with self.assertRaises(_Enough):
+            asyncio.run(screen.run())
+        self.assertTrue(screen.paused)
+        pg.display.flip = self._flip
+        self.click(1160, 30)  # sortir
+        asyncio.run(screen.run())
+        self.assertEqual(self.game.status, "Game over")
 
 
 if __name__ == "__main__":
